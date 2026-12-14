@@ -1,80 +1,79 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="robots" content="noindex,nofollow">
-  <meta name="theme-color" content="#171717">
-  <title>Portal do Cliente — RR Contabilidade</title>
-  <style>
-    *{box-sizing:border-box}
-    body{margin:0;background:#f5f3ef;color:#26231e;font:16px system-ui,sans-serif}
-    header{background:#171717;color:#e7c77c;padding:28px 20px}
-    header div,main{max-width:900px;margin:auto}
-    .brand{font:700 38px Georgia,serif;letter-spacing:3px}
-    small{letter-spacing:1.4px}
-    h1{font-size:28px;margin:16px 0 6px}
-    main{padding:20px}
-    .notice{background:#fff4d6;border:1px solid #d9b969;border-radius:12px;padding:14px;line-height:1.5}
-    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:20px 0}
-    .card,section{background:#fff;border:1px solid #e7e0d3;border-radius:14px;padding:18px}
-    .card strong{display:block;font-size:26px;color:#806024;margin:8px 0}
-    h2{font-size:20px;margin:0 0 12px}
-    p{line-height:1.55}
-    button{font:inherit;cursor:pointer;background:#24221d;color:#f0d28c;border:0;padding:12px 16px;border-radius:8px}
-    nav{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}
-    nav button[aria-pressed=true]{background:#d2b16a;color:#17140e}
-    ul{padding-left:20px;line-height:1.9}
-    footer{text-align:center;color:#696355;font-size:13px;padding:24px}
-    .tag{font-size:12px;background:#f4e8ce;color:#73561f;padding:4px 8px;border-radius:5px}
-    button:focus-visible{outline:3px solid #926b21;outline-offset:3px}
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Portal do Cliente — RR Contabilidade</title>
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important} body{margin:0;background:#f5f3ef;color:#26231e;font:16px system-ui,sans-serif} header{background:#171717;color:#e7c77c;padding:28px 20px} header div,main{max-width:900px;margin:auto}.brand{font:700 38px Georgia,serif;letter-spacing:3px} h1{font-size:28px;margin:16px 0 6px} small{letter-spacing:1.4px} main{padding:20px} section{background:#fff;border:1px solid #e7e0d3;border-radius:14px;padding:20px;margin-bottom:16px} h2{font-size:20px;margin:0 0 12px} p{line-height:1.55;overflow-wrap:anywhere} button{font:inherit;cursor:pointer;background:#24221d;color:#f0d28c;border:0;padding:12px 16px;border-radius:8px} button:disabled{opacity:.5;cursor:wait} button:focus-visible{outline:3px solid #926b21;outline-offset:3px} footer{text-align:center;color:#696355;font-size:13px;padding:24px} .notice{background:#fff4d6;border:1px solid #d9b969;border-radius:12px;padding:14px;line-height:1.5} ul{padding-left:22px;line-height:1.8} #status:empty{display:none} #status{overflow-wrap:anywhere}
+</style>
 </head>
 <body>
-  <header>
-    <div>
-      <div class="brand">RR</div>
-      <small>CONTABILIDADE ADMINISTRATIVA</small>
-      <h1>Portal do Cliente</h1>
-      <div>Sua contabilidade, sempre por perto.</div>
-    </div>
-  </header>
-  <main>
-    <div class="notice">
-      <b>Ambiente demonstrativo • Dados fictícios</b><br>
-      Login, armazenamento e envio de documentos ainda não configurados. Não informe dados pessoais ou fiscais.
-    </div>
-    <h2 style="margin-top:24px">Bem-vindo ao seu painel</h2>
-    <p>Empresa demonstração · Dezembro/2026</p>
-    <div class="grid">
-      <div class="card">Documentos<strong>2</strong><span class="tag">Exemplo</span></div>
-      <div class="card">Obrigações<strong>3</strong><span class="tag">Exemplo</span></div>
-      <div class="card">Comunicados<strong>1</strong><span class="tag">Exemplo</span></div>
-    </div>
-    <nav aria-label="Módulos">
-      <button data-tab="inicio" aria-pressed="true">Início</button>
-      <button data-tab="documentos" aria-pressed="false">Documentos</button>
-      <button data-tab="tributos" aria-pressed="false">Tributos</button>
-      <button data-tab="honorarios" aria-pressed="false">Honorários</button>
-      <button data-tab="mensagens" aria-pressed="false">Comunicados</button>
-    </nav>
-    <section id="painel" aria-live="polite"></section>
-  </main>
-  <footer>RR Contabilidade Administrativa · Preparando sua empresa para o futuro!</footer>
-  <script>
-    const tabs={
-      inicio:'<h2>Atualizações da sua empresa</h2><p>Confira como será o acompanhamento das rotinas contábeis pelo celular.</p><ul><li>Documentação mensal — exemplo de pendência</li><li>Apuração fiscal — exemplo em andamento</li><li>Relatórios contábeis — exemplo de conclusão</li></ul>',
-      documentos:'<h2>Documentos</h2><p>Exemplo: extrato bancário e notas fiscais.</p><p>Envio e download reais dependem de armazenamento protegido.</p>',
-      tributos:'<h2>Tributos e obrigações</h2><ul><li>Guia mensal — exemplo</li><li>Conferência fiscal — exemplo</li><li>Calendário de obrigações — exemplo</li></ul><p>Nenhum valor ou vencimento real disponível.</p>',
-      honorarios:'<h2>Honorários contábeis</h2><p>Área prevista para consulta de cobranças e comprovantes. Nenhuma cobrança real cadastrada.</p>',
-      mensagens:'<h2>Comunicados</h2><p>Exemplo: acompanhe aqui as orientações e novidades do escritório.</p><p>Canal de comunicação real ainda não configurado.</p>'
-    };
-    function show(k){
-      document.getElementById('painel').innerHTML=tabs[k];
-      document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===k)));
-    }
-    document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.tab)));
-    show('inicio');
-  </script>
+<header><div><div class="brand">RR</div><small>CONTABILIDADE ADMINISTRATIVA</small><h1>Portal do Cliente</h1><div>Sua contabilidade, sempre por perto.</div></div></header>
+<main>
+<p id="status" class="notice" role="status" aria-live="polite">Verificando sessão…</p>
+<section id="login" hidden><h2>Acesse sua conta</h2><p>Entre com a conta Google autorizada pelo escritório.</p><button id="entrar" type="button">Entrar com Google</button></section>
+<section id="conta" hidden><h2>Minha conta</h2><p id="email"></p><button id="sair" type="button">Sair</button><h2 style="margin-top:24px">Empresas vinculadas</h2><p id="empresasStatus" aria-live="polite"></p><ul id="empresas"></ul><p class="notice">Etapa de validação: documentos, tributos, honorários e comunicados ainda não estão disponíveis. Não envie dados fiscais por esta página.</p></section>
+</main>
+<footer>RR Contabilidade Administrativa · Preparando sua empresa para o futuro!</footer>
+<script type="module">
+const status = document.getElementById('status');
+const login = document.getElementById('login');
+const conta = document.getElementById('conta');
+const entrar = document.getElementById('entrar');
+const sair = document.getElementById('sair');
+const email = document.getElementById('email');
+const empresas = document.getElementById('empresas');
+const empresasStatus = document.getElementById('empresasStatus');
+const portal = 'https://portal-cliente-rr-tr6g.vercel.app/';
+let client, generation=0;
+function reset(){email.textContent='';empresas.replaceChildren();empresasStatus.textContent='';conta.hidden=true;}
+async function render(){
+ const current=++generation;
+ reset();login.hidden=true;
+ try {
+  const {data:{session},error:sessionError}=await client.auth.getSession();
+  if(current!==generation)return;
+  if(sessionError)throw sessionError;
+  if(!session){login.hidden=false;return;}
+  const {data:{user},error}=await client.auth.getUser();
+  if(current!==generation)return;
+  if(error||!user)throw error||new Error('Sessão inválida');
+  email.textContent=user.email||'Conta autenticada';conta.hidden=false;
+  empresasStatus.textContent='Consultando permissões…';
+  // Consulta limitada ao identificador conhecido; RLS deve controlar as linhas.
+  const {data:rows,error:queryError}=await client.from('rr_empresas').select('id').limit(100);
+  if(current!==generation)return;
+  if(queryError){empresasStatus.textContent='Não foi possível consultar as empresas. Solicite ao escritório a revisão das permissões.';return;}
+  if(!rows.length){empresasStatus.textContent='Nenhuma empresa autorizada para esta conta. Solicite seu vínculo ao escritório.';return;}
+  empresasStatus.textContent=`${rows.length}${rows.length===100?' ou mais':''} empresa(s) disponível(is) para esta conta.`;
+  // Não exibe documentos nem dados empresariais antes dos testes de autorização.
+ } catch(e){if(current!==generation)return;reset();login.hidden=false;status.textContent='Não foi possível validar a sessão. Tente novamente.';}
+}
+try {
+ const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+ client=createClient('https://yslcbklhbqpuprwruurx.supabase.co','sb_publishable_60Yl94MWnTez94jjmV5vlA_DVfjXl_-',{auth:{flowType:'pkce',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
+ const params=new URLSearchParams(location.search);
+ const fragment=new URLSearchParams(location.hash.slice(1));
+ const hasError=params.has('error')||fragment.has('error');
+ status.textContent=hasError?'Não foi possível entrar com Google. Confira as configurações de acesso e tente novamente.':'';
+ if(hasError)history.replaceState(null,'',location.pathname);
+ entrar.addEventListener('click',async()=>{
+  entrar.disabled=true;status.textContent='Redirecionando para o Google…';
+  try{const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:portal}});if(error)throw error;}
+  catch(e){status.textContent='Não foi possível iniciar o login com Google.';entrar.disabled=false;}
+ });
+ sair.addEventListener('click',async()=>{
+  sair.disabled=true;++generation;reset();
+  try{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;status.textContent='Sessão encerrada.';login.hidden=false;}
+  catch(e){status.textContent='Não foi possível encerrar a sessão. Tente novamente.';await render();}
+  finally{sair.disabled=false;}
+ });
+ client.auth.onAuthStateChange((event)=>{if(event==='SIGNED_IN'||event==='SIGNED_OUT'||event==='USER_UPDATED')setTimeout(render,0);});
+ await render();
+}catch(e){status.textContent='Não foi possível carregar o serviço de autenticação. Recarregue a página.';}
+</script>
 </body>
 </html>
