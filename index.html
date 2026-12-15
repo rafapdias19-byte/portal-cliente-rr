@@ -46,7 +46,8 @@
 <script type="module">
 const $=id=>document.getElementById(id);
 const status=$('status'),login=$('login'),conta=$('conta'),entrar=$('entrar'),sair=$('sair'),mfa=$('mfa'),admin=$('admin');
-const portal='https://portal-cliente-rr-tr6g.vercel.app/';
+// Cada ambiente usa seu proprio retorno OAuth; o Supabase precisa autorizar a URL exata.
+const portal=location.origin+'/';
 let client, generation=0, busy=false, pendingRender=false, enrollmentId=null, activeUserId=null, savedForUser=null;
 let documentUserId=null, companyNames=new Map();
 const docFields=['docTitle','docCategory','docPeriod','docDue','docFile','saveDoc','reloadDocs'];
