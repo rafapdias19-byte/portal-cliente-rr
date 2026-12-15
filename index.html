@@ -7,6 +7,12 @@
 <style>
 *{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#f5f3ef;color:#26231e;font:16px system-ui,sans-serif}header{background:#171717;color:#e7c77c;padding:28px 20px}header div,main{max-width:900px;margin:auto}.brand{font:700 38px Georgia,serif;letter-spacing:3px}h1{font-size:28px;margin:16px 0 6px}small{letter-spacing:1.4px}main{padding:20px}section{background:white;border:1px solid #e7e0d3;border-radius:14px;padding:20px;margin-bottom:16px}h2{font-size:20px;margin:0 0 12px}p{line-height:1.55;overflow-wrap:anywhere}button{font:inherit;cursor:pointer;background:#24221d;color:#f0d28c;border:0;padding:12px 16px;border-radius:8px}button:disabled{opacity:.5;cursor:wait}button:focus-visible,input:focus-visible{outline:3px solid #926b21;outline-offset:3px}footer{text-align:center;color:#696355;font-size:13px;padding:24px}.notice{background:#fff4d6;border:1px solid #d9b969;border-radius:12px;padding:14px;line-height:1.5}ul{padding-left:22px;line-height:1.8}#status:empty,#mfaStatus:empty,#companyStatus:empty{display:none}input,select{font:inherit;padding:10px;border:1px solid #b7ad98;border-radius:8px;max-width:100%;margin:8px 0}label{display:block}code{overflow-wrap:anywhere;user-select:all}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.tile{border:1px solid #e7e0d3;padding:14px;border-radius:10px}.tile b{display:block;color:#785d20}.qr{width:200px;height:200px;max-width:100%;object-fit:contain}.muted{color:#6c6557;font-size:14px}#companyForm{border:1px solid #e7e0d3;border-radius:10px;padding:16px;margin-top:16px}#companyForm input{width:100%}.actions{display:flex;flex-wrap:wrap;gap:8px}.secondary{background:#f5f3ef;color:#26231e;border:1px solid #b7ad98}
 #documentPanel,#customerDocuments{margin-top:16px;border:1px solid #e7e0d3;border-radius:10px;padding:14px;min-width:0}#documentForm input,#documentForm select,#docCompany{width:100%;min-width:0}#docList,#publishedDocs{padding-left:0;list-style:none}#docList li,#publishedDocs li{border-top:1px solid #e7e0d3;padding:12px 0;overflow-wrap:anywhere}#docList button,#publishedDocs button{margin-top:6px;max-width:100%}section,.tile{min-width:0;overflow-wrap:anywhere}button{white-space:normal;max-width:100%}@media(max-width:480px){main{padding:10px}section{padding:12px}header{padding:20px 14px}.grid{grid-template-columns:minmax(0,1fr)}.actions button{flex:1 1 100%}}
+#customerObligations,#obligationPanel{margin-top:16px;border:1px solid #e7e0d3;border-radius:10px;padding:14px;min-width:0}
+#obligationPanel input,#obligationPanel select,#customerObligations select{width:100%;min-width:0}
+#obligationList,#myObligationList{list-style:none;padding:0}
+#obligationList li,#myObligationList li{border-top:1px solid #e7e0d3;padding:12px 0}
+#obligationList input,#myObligationList input{width:100%}
+.rr-overdue{color:#a11b1b}.rr-paid{color:#176442}.rr-review{color:#785d20}
 </style>
 </head>
 <body>
@@ -14,7 +20,10 @@
 <main>
 <p id="status" class="notice" role="status" aria-live="polite">Verificando sessão…</p>
 <section id="login" hidden><h2>Acesse sua conta</h2><p>Entre com a conta Google autorizada pelo escritório.</p><button id="entrar" type="button">Entrar com Google</button></section>
-<section id="conta" hidden><h2>Minha conta</h2><p id="email"></p><button id="sair" type="button">Sair</button><h2 style="margin-top:24px">Empresas vinculadas</h2><p id="empresasStatus" aria-live="polite"></p><ul id="myCompanies"></ul><div id="customerDocuments"><h3>Meus documentos publicados</h3><p id="publishedStatus" role="status"></p><ul id="publishedDocs"></ul><button id="reloadPublished" type="button" class="secondary">Atualizar documentos</button></div><p class="notice">Ambiente de validação. Não envie documentos fiscais ou dados de clientes reais.</p></section>
+<section id="conta" hidden><h2>Minha conta</h2><p id="email"></p><button id="sair" type="button">Sair</button><h2 style="margin-top:24px">Empresas vinculadas</h2><p id="empresasStatus" aria-live="polite"></p><ul id="myCompanies"></ul><div id="customerDocuments"><h3>Meus documentos publicados</h3><p id="publishedStatus" role="status"></p><ul id="publishedDocs"></ul><button id="reloadPublished" type="button" class="secondary">Atualizar documentos</button></div><div id="customerObligations"><h3>Minhas obrigações — Fase 5</h3>
+<label for="myObligationCompany">Empresa</label><select id="myObligationCompany"><option value="">Selecione uma empresa</option></select>
+<div id="myObligationSummary" class="grid"></div><p id="myObligationStatus" role="status" aria-live="polite"></p>
+<h4>Agenda de vencimentos e histórico</h4><ul id="myObligationList"></ul><button id="reloadMyObligations" class="secondary" type="button">Atualizar obrigações</button></div><p class="notice">Ambiente de validação. Não envie documentos fiscais ou dados de clientes reais.</p></section>
 <section id="mfa" hidden><h2>Segurança administrativa</h2><p>Para acessar o painel, valide um segundo fator com um aplicativo autenticador.</p><button id="enroll" type="button" hidden>Configurar autenticador</button><div id="setup" hidden><p>No Google Authenticator ou outro aplicativo TOTP, adicione uma conta por QR Code ou chave de configuração. Não compartilhe esta chave.</p><img id="qr" class="qr" alt="QR Code de configuração do autenticador" hidden><p>Chave manual: <code id="secret"></code></p></div><form id="verify" hidden><label id="factorLabel" hidden>Dispositivo<select id="factor"></select></label><label for="code">Código de 6 dígitos</label><input id="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"><button id="verifyButton" type="submit">Validar código</button></form><p id="mfaStatus" role="status" aria-live="polite"></p></section>
 <section id="admin" hidden><h2>Painel administrativo RR</h2><p>Segundo fator validado e autorização administrativa confirmada pelo banco.</p><h3>Empresas autorizadas</h3><p id="adminStatus" role="status"></p><ul id="companyList"></ul>
 <button id="newCompany" type="button" aria-controls="companyForm" aria-expanded="false">Cadastrar empresa</button>
@@ -41,7 +50,17 @@
 </div>
 <div id="documentPanel"><h3>Central de documentos — Fase 4</h3><p class="notice">Somente PDFs fictícios, até 10 MB, para validação. Confira a empresa antes de publicar.</p><label for="docCompany">Empresa</label><select id="docCompany"><option value="">Selecione uma empresa</option></select>
 <form id="documentForm" autocomplete="off"><label for="docTitle">Título</label><input id="docTitle" required maxlength="200"><label for="docCategory">Categoria</label><select id="docCategory" required><option value="Fiscal">Fiscal</option><option value="Tributario">Tributário</option><option value="Contabil">Contábil</option><option value="Trabalhista">Trabalhista</option><option value="Societario">Societário</option><option value="Outros">Outros</option></select><label for="docPeriod">Competência (mês)</label><input id="docPeriod" type="month"><label for="docDue">Vencimento (opcional)</label><input id="docDue" type="date"><label for="docFile">PDF fictício</label><input id="docFile" type="file" accept=".pdf,application/pdf" required><button id="saveDoc" type="submit">Enviar como rascunho</button></form><p id="docStatus" role="status" aria-live="polite"></p><ul id="docList"></ul><button id="reloadDocs" type="button" class="secondary">Atualizar lista</button></div>
-<div class="grid"><div class="tile"><b>Empresas</b>Cadastro e consulta de teste</div><div class="tile"><b>Clientes</b>Vinculação e consulta de teste</div><div class="tile"><b>Documentos</b>Central em validação</div><div class="tile"><b>Tributos e honorários</b>Em desenvolvimento</div></div><p class="muted">Edição e exclusão de empresas ainda não estão disponíveis. Envio somente de arquivos fictícios.</p></section>
+<div id="obligationPanel"><h3>Obrigações e vencimentos — Fase 5</h3><p class="notice">Use apenas obrigações fictícias. Revise os dados e a empresa antes de cadastrar. Confirme pagamentos somente após conferência.</p>
+<label for="obligationCompany">Empresa</label><select id="obligationCompany"><option value="">Selecione uma empresa</option></select>
+<form id="obligationForm" autocomplete="off">
+<label for="obligationTitle">Título</label><input id="obligationTitle" required maxlength="200">
+<label for="obligationCategory">Categoria</label><select id="obligationCategory" required><option>Tributária</option><option>Fiscal</option><option>Trabalhista</option><option>Contábil</option><option>Honorários</option><option>Outras</option></select>
+<label for="obligationPeriod">Competência</label><input id="obligationPeriod" type="month">
+<label for="obligationDue">Vencimento</label><input id="obligationDue" type="date" required>
+<label for="obligationAmount">Valor (R$, opcional)</label><input id="obligationAmount" type="number" min="0" max="9999999999999.99" step="0.01" inputmode="decimal">
+<button id="saveObligation" type="submit">Cadastrar obrigação</button></form>
+<div id="obligationSummary" class="grid"></div><p id="obligationStatus" role="status" aria-live="polite"></p><h4>Agenda e conferência de pagamentos</h4><ul id="obligationList"></ul><button id="reloadObligations" class="secondary" type="button">Atualizar obrigações</button></div>
+<div class="grid"><div class="tile"><b>Empresas</b>Cadastro e consulta de teste</div><div class="tile"><b>Clientes</b>Vinculação e consulta de teste</div><div class="tile"><b>Documentos</b>Central em validação</div><div class="tile"><b>Obrigações e vencimentos</b>Em validação</div><div class="tile"><b>DRE e indicadores</b>Planejada — Fase 6</div></div><p class="muted">Edição e exclusão de empresas ainda não estão disponíveis. Envio somente de arquivos fictícios.</p></section>
 </main><footer>RR Contabilidade Administrativa · Preparando sua empresa para o futuro!</footer>
 <script type="module">
 const $=id=>document.getElementById(id);
@@ -147,6 +166,86 @@ async function documentAction(action,d){
   $('docStatus').textContent=completed?'Operação confirmada, mas a lista não pôde ser atualizada.':attemptedPath?(uploadedPath?'Arquivo enviado; cadastro não confirmado. ':'Envio não confirmado. ')+'Não reenvie antes de conferir. Caminho de teste: '+attemptedPath:e.message==='pdf'?'O arquivo não possui cabeçalho PDF.':refresh?'Acesso não confirmado. Valide o segundo fator.':'Operação não confirmada. Atualize a lista antes de repetir.';
  }finally{finish(refresh);}
 }
+const rr5Money=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+function rr5Date(d){return d?d.split('-').reverse().join('/'):'Não informado';}
+function rr5Today(){return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).filter(p=>['year','month','day'].includes(p.type)).reduce((a,p)=>(a[p.type]=p.value,a),{});}
+function rr5Ids(a){return a?{select:'obligationCompany',list:'obligationList',status:'obligationStatus',summary:'obligationSummary',reload:'reloadObligations'}:{select:'myObligationCompany',list:'myObligationList',status:'myObligationStatus',summary:'myObligationSummary',reload:'reloadMyObligations'};}
+function rr5Sync(){
+ for(const a of [true,false]){
+  const k=rr5Ids(a),allowed=a?!!activeUserId&&!admin.hidden:!!documentUserId&&!conta.hidden,selected=allowed&&!!$(k.select).value;
+  $(k.select).disabled=busy||!allowed;$(k.reload).disabled=busy||!selected;
+  for(const n of $(k.list).querySelectorAll('button,input'))n.disabled=busy||!selected;
+  if(a)for(const n of $('obligationForm').querySelectorAll('input,select,button'))n.disabled=busy||!selected;
+ }
+}
+function rr5Reset(){
+ for(const a of [true,false]){const k=rr5Ids(a);$(k.select).replaceChildren(new Option('Selecione uma empresa',''));$(k.list).replaceChildren();$(k.summary).replaceChildren();$(k.status).textContent='';}
+ $('obligationForm').reset();rr5Sync();
+}
+function rr5Context(a,owner,company,current){
+ const k=rr5Ids(a);return !!owner&&!!company&&current===generation&&documentUserId===owner&&$(k.select).value===company&&(a?activeUserId===owner&&!admin.hidden:!conta.hidden);
+}
+function rr5Clear(a){const k=rr5Ids(a);$(k.list).replaceChildren();$(k.summary).replaceChildren();}
+function rr5Summary(a,rows){
+ const open=rows.filter(x=>x.status!=='Concluída'),due=open.filter(x=>['A vencer','Vence hoje'].includes(x.situacao)).length,late=open.filter(x=>x.situacao==='Vencida').length,review=open.filter(x=>x.situacao==='Aguardando conferência').length;
+ const unknown=open.filter(x=>x.valor===null||x.valor===undefined).length,total=open.reduce((n,x)=>n+(Number(x.valor)||0),0);
+ const values=[['A vencer / hoje',due],['Vencidas',late],['Em conferência',review],['Concluídas',rows.length-open.length],['Em aberto (valores informados)',rr5Money.format(total)]];
+ if(unknown)values.push(['Em aberto sem valor',unknown]);
+ const el=$(rr5Ids(a).summary);el.replaceChildren();
+ for(const [label,value] of values){const tile=document.createElement('div'),b=document.createElement('b');tile.className='tile';b.textContent=label;tile.append(b,document.createTextNode(String(value)));el.append(tile);}
+}
+function rr5Row(a,o,owner,company,current){
+ const li=document.createElement('li'),title=document.createElement('strong'),info=document.createElement('p'),state=document.createElement('p');
+ title.textContent=o.titulo;info.textContent=[o.categoria,o.competencia?'Competência: '+o.competencia.slice(0,7):'', 'Vencimento: '+rr5Date(o.vencimento),o.valor===null?'Valor não informado':rr5Money.format(Number(o.valor))].filter(Boolean).join(' · ');
+ state.textContent=o.situacao+(o.data_pagamento?' · Pagamento confirmado em '+rr5Date(o.data_pagamento):o.pagamento_informado?' · Data informada: '+rr5Date(o.pagamento_informado):'');
+ state.className=o.situacao==='Vencida'?'rr-overdue':o.status==='Concluída'?'rr-paid':o.pagamento_informado?'rr-review':'';
+ li.append(title,info,state);
+ if(o.status==='Pendente'&&!o.data_pagamento){
+  if(a&&o.pagamento_informado){const b=document.createElement('button');b.type='button';b.textContent='Confirmar pagamento';b.addEventListener('click',()=>{if(rr5Context(a,owner,company,current)&&window.confirm('Confirma a conferência do pagamento de '+o.titulo+'?'))rr5Action(a,'confirm',o);});li.append(b);}
+  if(!a&&!o.pagamento_informado){const label=document.createElement('label'),input=document.createElement('input'),b=document.createElement('button'),t=rr5Today();
+   input.type='date';input.max=t.year+'-'+t.month+'-'+t.day;label.textContent='Data do pagamento';label.append(input);b.type='button';b.textContent='Informar pagamento';
+   b.addEventListener('click',()=>{if(!rr5Context(a,owner,company,current))return;if(!input.value||!input.checkValidity()){$(rr5Ids(a).status).textContent='Informe uma data de pagamento válida.';return;}if(window.confirm('Informar pagamento de '+o.titulo+' para conferência pela RR?'))rr5Action(a,'report',o,input.value);});li.append(label,b);}
+ }
+ $(rr5Ids(a).list).append(li);
+}
+async function rr5Load(a,owner,company,current){
+ const {data,error}=await client.rpc('rr_f5_listar_obrigacoes',{p_empresa_id:company});
+ if(!rr5Context(a,owner,company,current))return false;
+ if(error||!Array.isArray(data)||data.some(x=>x.empresa_id!==company))throw error||new Error('resultado');
+ rr5Clear(a);rr5Summary(a,data);for(const o of data)rr5Row(a,o,owner,company,current);
+ $(rr5Ids(a).status).textContent=data.length?data.length+' obrigação(ões) consultada(s).':'Nenhuma obrigação cadastrada.';
+ if(data.length>=1000)$(rr5Ids(a).status).textContent+=' A consulta pode estar limitada; os indicadores refletem somente os registros retornados.';
+ rr5Sync();return true;
+}
+async function rr5Action(a,action,o,date){
+ const k=rr5Ids(a),owner=a?activeUserId:documentUserId,company=$(k.select).value,current=generation;
+ if(busy||!rr5Context(a,owner,company,current))return;
+ if(o&&o.empresa_id!==company)return;
+ let payload=null;
+ if(action==='create'){
+  const title=$('obligationTitle').value.trim(),amount=$('obligationAmount').value,period=$('obligationPeriod').value,due=$('obligationDue').value;
+  if(!title||title.length>200||!due||!$('obligationForm').checkValidity()){$(k.status).textContent='Confira título, vencimento e valor.';return;}
+  if(!window.confirm('Cadastrar '+title+' para '+(companyNames.get(company)||'a empresa selecionada')+'?'))return;
+  payload={id:crypto.randomUUID(),empresa_id:company,titulo:title,categoria:$('obligationCategory').value,competencia:period?period+'-01':null,vencimento:due,valor:amount===''?null:amount,status:'Pendente',criado_por:owner};
+ }
+ setBusy(true);$(k.status).textContent='Processando…';let completed=false,refresh=false;
+ try{
+  if(a)await ensureClientAdmin(owner);else{const {data:{user},error}=await client.auth.getUser();if(error||user?.id!==owner)throw new Error('auth');}
+  if(!rr5Context(a,owner,company,current))throw new Error('auth');
+  if(action==='create'){const {error}=await client.from('rr_obrigacoes').insert(payload);if(error)throw error;completed=true;$('obligationForm').reset();}
+  if(action==='report'||action==='confirm'){const args=action==='report'?{p_id:o.id,p_data:date}:{p_id:o.id};const {error}=await client.rpc(action==='report'?'rr_f5_informar_pagamento':'rr_f5_confirmar_pagamento',args);if(error)throw error;completed=true;}
+  await rr5Load(a,owner,company,current);
+  if(completed&&$(rr5Ids(!a).select).value===company&&rr5Context(!a,owner,company,current)){
+   try{await rr5Load(!a,owner,company,current);}catch{rr5Clear(!a);$(rr5Ids(!a).status).textContent='Atualize a consulta.';}
+  }
+  if(completed&&rr5Context(a,owner,company,current))$(k.status).textContent=action==='create'?'Obrigação cadastrada.':action==='report'?'Pagamento informado; aguarde a conferência da RR.':'Pagamento confirmado pela RR.';
+ }catch(e){refresh=e.message==='auth'||e.code==='42501';rr5Clear(a);$(k.status).textContent=completed?'Operação concluída; não foi possível atualizar a lista.':action==='list'?'Consulta indisponível. Verifique o acesso.':'Operação não confirmada. Confira a lista antes de tentar novamente.';}
+ finally{finish(refresh);}
+}
+function rr5Bind(){
+ for(const a of [true,false]){const k=rr5Ids(a);$(k.select).addEventListener('change',()=>{rr5Clear(a);$(k.status).textContent='';if(a)$('obligationForm').reset();rr5Sync();if($(k.select).value)rr5Action(a,'list');});$(k.reload).addEventListener('click',()=>rr5Action(a,'list'));}
+ $('obligationForm').addEventListener('submit',e=>{e.preventDefault();rr5Action(true,'create');});
+}
 function closeCompany(){ $('companyForm').reset();$('companyForm').hidden=true;$('newCompany').setAttribute('aria-expanded','false'); }
 function syncClientControls(){
  const available=!!activeUserId&&!admin.hidden&&!!$('clientCompany').value;
@@ -159,7 +258,7 @@ function resetClients(){
  $('linkClientForm').reset();$('clientList').replaceChildren();$('clientStatus').textContent='';
  syncClientControls();
 }
-function reset(){conta.hidden=mfa.hidden=admin.hidden=true;login.hidden=true;activeUserId=null;adminSessionKey=null;resetClients();resetDocs();closeCompany();$('companyStatus').textContent='';$('email').textContent='';$('empresasStatus').textContent='';$('companyList').replaceChildren();$('adminStatus').textContent='';$('mfaStatus').textContent='';$('enroll').hidden=$('setup').hidden=$('verify').hidden=$('factorLabel').hidden=true;$('factor').replaceChildren();$('code').value='';$('secret').textContent='';$('qr').removeAttribute('src');$('qr').hidden=true;enrollmentId=null;}
+function reset(){conta.hidden=mfa.hidden=admin.hidden=true;login.hidden=true;activeUserId=null;adminSessionKey=null;resetClients();resetDocs();rr5Reset();closeCompany();$('companyStatus').textContent='';$('email').textContent='';$('empresasStatus').textContent='';$('companyList').replaceChildren();$('adminStatus').textContent='';$('mfaStatus').textContent='';$('enroll').hidden=$('setup').hidden=$('verify').hidden=$('factorLabel').hidden=true;$('factor').replaceChildren();$('code').value='';$('secret').textContent='';$('qr').removeAttribute('src');$('qr').hidden=true;enrollmentId=null;}
 function showFactors(factors){$('factor').replaceChildren();for(const f of factors){const opt=document.createElement('option');opt.value=f.id;opt.textContent=f.friendly_name||'Autenticador TOTP';$('factor').append(opt);}$('factorLabel').hidden=factors.length<2;$('verify').hidden=false;}
 async function render(){if(busy){pendingRender=true;return;}const current=++generation;reset();status.textContent='';try{
  const {data:{session},error:se}=await client.auth.getSession();if(current!==generation)return;if(se)throw se;if(!session){savedForUser=null;login.hidden=false;return;}
@@ -168,20 +267,20 @@ async function render(){if(busy){pendingRender=true;return;}const current=++gene
  $('email').textContent=user.email||'Conta autenticada';conta.hidden=false;
  const {data:rows,error:qe}=await client.from('rr_empresas').select('id,nome').order('nome').limit(100);if(current!==generation)return;$('empresasStatus').textContent=qe?'Não foi possível consultar permissões.':rows.length?`${rows.length}${rows.length===100?' ou mais':''} empresa(s) disponível(is) para esta conta.`:'Nenhuma empresa autorizada para esta conta.';
  documentUserId=user.id;
- if(!qe&&Array.isArray(rows)){for(const c of rows){companyNames.set(c.id,c.nome);const li=document.createElement('li');li.textContent=c.nome;$('myCompanies').append(li);}}
- syncDocs();await loadPublished(user.id,current);if(current!==generation)return;
+ if(!qe&&Array.isArray(rows)){for(const c of rows){companyNames.set(c.id,c.nome);$('myObligationCompany').append(new Option(c.nome,c.id));const li=document.createElement('li');li.textContent=c.nome;$('myCompanies').append(li);}}
+ syncDocs();rr5Sync();await loadPublished(user.id,current);if(current!==generation)return;
  const {data:member,error:me}=await client.from('rr_admins').select('user_id').eq('user_id',user.id).maybeSingle();if(current!==generation)return;if(me){status.textContent='Não foi possível verificar o perfil administrativo.';return;}if(!member)return;
  const {data:aal,error:ae}=await client.auth.mfa.getAuthenticatorAssuranceLevel();if(current!==generation)return;if(ae)throw ae;
  if(aal.currentLevel==='aal2'&&aal.nextLevel==='aal2'){
   const {data:allowed,error:pe}=await client.rpc('rr_admin');if(current!==generation)return;if(pe||allowed!==true){status.textContent='A autorização administrativa não foi confirmada.';return;}
   const {data:companies,error:ce}=await client.from('rr_empresas').select('id,nome').order('nome').limit(100);if(current!==generation)return;if(ce){status.textContent=savedForUser===user.id?'Cadastro confirmado, mas não foi possível atualizar a lista.':'Não foi possível consultar empresas.';return;}
   for(const c of companies){const li=document.createElement('li');li.textContent=c.nome;$('companyList').append(li);}$('adminStatus').textContent=`${companies.length}${companies.length===100?' ou mais':''} empresa(s) disponíveis.`;activeUserId=user.id;adminSessionKey=session.user?.id===user.id?getAdminSessionKey(session):null;admin.hidden=false;
-  for(const c of companies){const opt=document.createElement('option');opt.value=c.id;opt.textContent=c.nome;$('clientCompany').append(opt);$('docCompany').append(new Option(c.nome,c.id));companyNames.set(c.id,c.nome);}
-  syncClientControls();syncDocs();if(savedForUser===user.id){$('companyStatus').textContent='Empresa cadastrada com sucesso!';}return;
+  for(const c of companies){const opt=document.createElement('option');opt.value=c.id;opt.textContent=c.nome;$('clientCompany').append(opt);$('docCompany').append(new Option(c.nome,c.id));$('obligationCompany').append(new Option(c.nome,c.id));companyNames.set(c.id,c.nome);}
+  syncClientControls();syncDocs();rr5Sync();if(savedForUser===user.id){$('companyStatus').textContent='Empresa cadastrada com sucesso!';}return;
  }
  mfa.hidden=false;const {data:fs,error:fe}=await client.auth.mfa.listFactors();if(current!==generation)return;if(fe)throw fe;const factors=(fs.totp||[]).filter(f=>f.status==='verified');if(factors.length)showFactors(factors);else if(aal.nextLevel==='aal2'){$('mfaStatus').textContent='Já existe um fator de outro tipo. Solicite revisão ao escritório.';}else $('enroll').hidden=false;
  }catch(e){if(current!==generation)return;admin.hidden=true;mfa.hidden=true;status.textContent='Não foi possível concluir a validação de segurança. Tente sair e entrar novamente.';if(conta.hidden)login.hidden=false;}}
-function setBusy(v){busy=v;for(const id of ['sair','enroll','verifyButton','entrar','newCompany','saveCompany','cancelCompany','companyName','companyCnpj'])$(id).disabled=v;syncClientControls();syncDocs();}
+function setBusy(v){busy=v;for(const id of ['sair','enroll','verifyButton','entrar','newCompany','saveCompany','cancelCompany','companyName','companyCnpj'])$(id).disabled=v;syncClientControls();syncDocs();rr5Sync();}
 function finish(refresh=false){setBusy(false);const again=pendingRender||refresh;pendingRender=false;if(again)render();}
 async function ensureClientAdmin(owner){
  const {data:{user},error:ue}=await client.auth.getUser();
@@ -277,6 +376,7 @@ async function init(){try{const {createClient}=await import('https://cdn.jsdeliv
  $('reloadDocs').addEventListener('click',()=>documentAction('list'));
  $('documentForm').addEventListener('submit',ev=>{ev.preventDefault();documentAction('upload');});
  $('reloadPublished').addEventListener('click',async()=>{if(busy||!documentUserId)return;const owner=documentUserId,current=generation;setBusy(true);try{await loadPublished(owner,current);}catch(e){$('publishedDocs').replaceChildren();$('publishedStatus').textContent='Consulta indisponível.';}finally{finish();}});
+ rr5Bind();
  client.auth.onAuthStateChange((event,session)=>{
   if(!['SIGNED_IN','SIGNED_OUT','USER_UPDATED','TOKEN_REFRESHED','MFA_CHALLENGE_VERIFIED'].includes(event))return;
   const key=getAdminSessionKey(session);
