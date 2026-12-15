@@ -13,6 +13,9 @@
 #obligationList li,#myObligationList li{border-top:1px solid #e7e0d3;padding:12px 0}
 #obligationList input,#myObligationList input{width:100%}
 .rr-overdue{color:#a11b1b}.rr-paid{color:#176442}.rr-review{color:#785d20}
+
+/* Fase 5 — agenda e layout responsivo */
+html,body{width:100%;min-width:0}header,main,section,form{min-width:0;max-width:100%}main{max-width:900px}input,select{min-width:0}input[type=date],input[type=month],input[type=file]{display:block;width:100%;min-width:0;max-width:100%}#customerAgenda{margin-top:16px;border:1px solid #e7e0d3;border-radius:10px;padding:14px;min-width:0}#agendaList{list-style:none;padding:0}#agendaList li{border-top:1px solid #e7e0d3;padding:12px 0;overflow-wrap:anywhere}#agendaList p{margin:6px 0}.agendaTag{display:inline-block;padding:4px 9px;border:1px solid #d9c79f;border-radius:6px;background:#f5f3ef;font-size:14px}.agendaTag[data-alert="past"]{color:#852921;border-color:#e0a39b;background:#fff0ee}.agendaTag[data-alert="soon"]{color:#684b13;border-color:#d9b969;background:#fff4d6}@media(max-width:480px){#customerDocuments,#customerAgenda,#documentPanel,#clientPanel{padding:10px}header small{overflow-wrap:anywhere}header h1{font-size:25px}}
 </style>
 </head>
 <body>
@@ -20,7 +23,7 @@
 <main>
 <p id="status" class="notice" role="status" aria-live="polite">Verificando sessão…</p>
 <section id="login" hidden><h2>Acesse sua conta</h2><p>Entre com a conta Google autorizada pelo escritório.</p><button id="entrar" type="button">Entrar com Google</button></section>
-<section id="conta" hidden><h2>Minha conta</h2><p id="email"></p><button id="sair" type="button">Sair</button><h2 style="margin-top:24px">Empresas vinculadas</h2><p id="empresasStatus" aria-live="polite"></p><ul id="myCompanies"></ul><div id="customerDocuments"><h3>Meus documentos publicados</h3><p id="publishedStatus" role="status"></p><ul id="publishedDocs"></ul><button id="reloadPublished" type="button" class="secondary">Atualizar documentos</button></div><div id="customerObligations"><h3>Minhas obrigações — Fase 5</h3>
+<section id="conta" hidden><h2>Minha conta</h2><p id="email"></p><button id="sair" type="button">Sair</button><h2 style="margin-top:24px">Empresas vinculadas</h2><p id="empresasStatus" aria-live="polite"></p><ul id="myCompanies"></ul><div id="customerDocuments"><h3>Meus documentos publicados</h3><p id="publishedStatus" role="status"></p><ul id="publishedDocs"></ul><button id="reloadPublished" type="button" class="secondary">Atualizar documentos</button></div><div id="customerAgenda"><h3>Vencimentos dos documentos publicados</h3><p class="muted">Datas dos documentos publicados pelo escritório. Avisos no portal para vencimentos próximos (até 5 dias). Esta agenda não comprova pagamento; consulte as obrigações abaixo para acompanhar a conferência.</p><p id="agendaStatus" role="status" aria-live="polite"></p><ul id="agendaList"></ul><button id="reloadAgenda" type="button" class="secondary">Atualizar agenda</button></div><div id="customerObligations"><h3>Minhas obrigações — Fase 5</h3>
 <label for="myObligationCompany">Empresa</label><select id="myObligationCompany"><option value="">Selecione uma empresa</option></select>
 <div id="myObligationSummary" class="grid"></div><p id="myObligationStatus" role="status" aria-live="polite"></p>
 <h4>Agenda de vencimentos e histórico</h4><ul id="myObligationList"></ul><button id="reloadMyObligations" class="secondary" type="button">Atualizar obrigações</button></div><p class="notice">Ambiente de validação. Não envie documentos fiscais ou dados de clientes reais.</p></section>
@@ -85,14 +88,14 @@ function syncDocs(){
  const a=!!activeUserId&&!admin.hidden, c=a&&!!$('docCompany').value;
  $('docCompany').disabled=busy||!a;
  for(const id of docFields)$(id).disabled=busy||!c;
- $('reloadPublished').disabled=busy||!documentUserId;
+ $('reloadPublished').disabled=busy||!documentUserId;$('reloadAgenda').disabled=busy||!documentUserId;
  for(const b of document.querySelectorAll('#docList button,#publishedDocs button'))b.disabled=busy;
 }
 function resetDocs(){
  documentUserId=null;companyNames=new Map();$('myCompanies').replaceChildren();
  $('docCompany').replaceChildren(new Option('Selecione uma empresa',''));
  $('documentForm').reset();$('docList').replaceChildren();$('publishedDocs').replaceChildren();
- $('docStatus').textContent='';$('publishedStatus').textContent='';syncDocs();
+ $('docStatus').textContent='';$('publishedStatus').textContent='';$('agendaList').replaceChildren();$('agendaStatus').textContent='';syncDocs();
 }
 function docContext(owner,company){return !!owner&&activeUserId===owner&&!admin.hidden&&$('docCompany').value===company;}
 function addDocRow(list,d,owner,administrative){
@@ -105,6 +108,37 @@ function addDocRow(list,d,owner,administrative){
   const p=document.createElement('button');p.type='button';p.textContent='Publicar';p.disabled=busy;p.addEventListener('click',()=>documentAction('publish',d));li.append(document.createTextNode(' '),p);
  }
  list.append(li);
+}
+// Somente documentos publicados acessíveis pelas políticas RLS já existentes.
+function agendaDateKey(value){
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return null;
+ const t=Date.parse(value+'T00:00:00Z');return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===value?t:null;
+}
+function agendaToday(){
+ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+ const get=k=>parts.find(p=>p.type===k)?.value;
+ return agendaDateKey(get('year')+'-'+get('month')+'-'+get('day'));
+}
+async function loadAgenda(owner,current){
+ const list=$('agendaList'),msg=$('agendaStatus');
+ if(generation!==current||documentUserId!==owner)return;
+ list.replaceChildren();msg.textContent='Consultando vencimentos…';
+ try{
+  const {data,error}=await client.from('rr_documentos').select('id,empresa_id,titulo,categoria,competencia,vencimento').eq('status','publicado').not('vencimento','is',null).order('vencimento',{ascending:true}).order('id',{ascending:true}).limit(101);
+  if(generation!==current||documentUserId!==owner)return;
+  if(error||!Array.isArray(data))throw error||new Error('resultado');
+  const today=agendaToday();if(today===null)throw new Error('data');
+  const rows=data.slice(0,100);
+  for(const d of rows){
+   const due=agendaDateKey(d.vencimento);if(due===null)continue;
+   const days=Math.round((due-today)/86400000),li=document.createElement('li'),title=document.createElement('strong'),details=document.createElement('p'),tag=document.createElement('span');
+   title.textContent=d.titulo;details.textContent=[companyNames.get(d.empresa_id)||'Empresa autorizada',d.categoria,'Vencimento: '+d.vencimento.split('-').reverse().join('/')].filter(Boolean).join(' · ');
+   tag.className='agendaTag';tag.dataset.alert=days<0?'past':days<=5?'soon':'future';
+   tag.textContent=days<0?'Prazo já passou — pagamento não verificado':days===0?'Vence hoje':days===1?'Vence amanhã':days<=5?'Vence em '+days+' dias':'Vencimento futuro';
+   li.append(title,details,tag);list.append(li);
+  }
+  msg.textContent=list.children.length?list.children.length+' vencimento(s) exibido(s).'+(data.length>100?' Consulta limitada aos primeiros 100.':''):'Nenhum vencimento informado nos documentos publicados.';
+ }catch(e){if(generation===current&&documentUserId===owner){list.replaceChildren();msg.textContent='Não foi possível consultar a agenda.';}}
 }
 async function loadPublished(owner,current){
  const {data,error}=await client.from('rr_documentos').select(docColumns).eq('status','publicado').order('criado_em',{ascending:false}).limit(100);
@@ -158,7 +192,7 @@ async function documentAction(action,d){
    const {data,error}=await client.rpc('rr_f4_publicar_documento',{p_documento_id:d.id});if(error||data!==d.id)throw error||new Error('resultado');completed=true;
   }
   const message=await loadAdminDocs(owner,company);
-  if(action==='publish')await loadPublished(owner,generation);
+  if(action==='publish'){await loadPublished(owner,generation);await loadAgenda(owner,generation);}
   $('docStatus').textContent=(completed?(action==='upload'?'Rascunho cadastrado. ':'Publicação confirmada. '):'')+(message||'');
  }catch(e){
   if(e.message==='auth'||e.code==='42501')refresh=true;
@@ -268,7 +302,7 @@ async function render(){if(busy){pendingRender=true;return;}const current=++gene
  const {data:rows,error:qe}=await client.from('rr_empresas').select('id,nome').order('nome').limit(100);if(current!==generation)return;$('empresasStatus').textContent=qe?'Não foi possível consultar permissões.':rows.length?`${rows.length}${rows.length===100?' ou mais':''} empresa(s) disponível(is) para esta conta.`:'Nenhuma empresa autorizada para esta conta.';
  documentUserId=user.id;
  if(!qe&&Array.isArray(rows)){for(const c of rows){companyNames.set(c.id,c.nome);$('myObligationCompany').append(new Option(c.nome,c.id));const li=document.createElement('li');li.textContent=c.nome;$('myCompanies').append(li);}}
- syncDocs();rr5Sync();await loadPublished(user.id,current);if(current!==generation)return;
+ syncDocs();rr5Sync();await loadPublished(user.id,current);if(current!==generation)return;await loadAgenda(user.id,current);if(current!==generation)return;
  const {data:member,error:me}=await client.from('rr_admins').select('user_id').eq('user_id',user.id).maybeSingle();if(current!==generation)return;if(me){status.textContent='Não foi possível verificar o perfil administrativo.';return;}if(!member)return;
  const {data:aal,error:ae}=await client.auth.mfa.getAuthenticatorAssuranceLevel();if(current!==generation)return;if(ae)throw ae;
  if(aal.currentLevel==='aal2'&&aal.nextLevel==='aal2'){
@@ -376,6 +410,7 @@ async function init(){try{const {createClient}=await import('https://cdn.jsdeliv
  $('reloadDocs').addEventListener('click',()=>documentAction('list'));
  $('documentForm').addEventListener('submit',ev=>{ev.preventDefault();documentAction('upload');});
  $('reloadPublished').addEventListener('click',async()=>{if(busy||!documentUserId)return;const owner=documentUserId,current=generation;setBusy(true);try{await loadPublished(owner,current);}catch(e){$('publishedDocs').replaceChildren();$('publishedStatus').textContent='Consulta indisponível.';}finally{finish();}});
+ $('reloadAgenda').addEventListener('click',async()=>{if(busy||!documentUserId)return;const owner=documentUserId,current=generation;setBusy(true);try{await loadAgenda(owner,current);}finally{finish();}});
  rr5Bind();
  client.auth.onAuthStateChange((event,session)=>{
   if(!['SIGNED_IN','SIGNED_OUT','USER_UPDATED','TOKEN_REFRESHED','MFA_CHALLENGE_VERIFIED'].includes(event))return;
