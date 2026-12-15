@@ -6,6 +6,7 @@
 <title>Portal do Cliente — RR Contabilidade</title>
 <style>
 *{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#f5f3ef;color:#26231e;font:16px system-ui,sans-serif}header{background:#171717;color:#e7c77c;padding:28px 20px}header div,main{max-width:900px;margin:auto}.brand{font:700 38px Georgia,serif;letter-spacing:3px}h1{font-size:28px;margin:16px 0 6px}small{letter-spacing:1.4px}main{padding:20px}section{background:white;border:1px solid #e7e0d3;border-radius:14px;padding:20px;margin-bottom:16px}h2{font-size:20px;margin:0 0 12px}p{line-height:1.55;overflow-wrap:anywhere}button{font:inherit;cursor:pointer;background:#24221d;color:#f0d28c;border:0;padding:12px 16px;border-radius:8px}button:disabled{opacity:.5;cursor:wait}button:focus-visible,input:focus-visible{outline:3px solid #926b21;outline-offset:3px}footer{text-align:center;color:#696355;font-size:13px;padding:24px}.notice{background:#fff4d6;border:1px solid #d9b969;border-radius:12px;padding:14px;line-height:1.5}ul{padding-left:22px;line-height:1.8}#status:empty,#mfaStatus:empty,#companyStatus:empty{display:none}input,select{font:inherit;padding:10px;border:1px solid #b7ad98;border-radius:8px;max-width:100%;margin:8px 0}label{display:block}code{overflow-wrap:anywhere;user-select:all}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.tile{border:1px solid #e7e0d3;padding:14px;border-radius:10px}.tile b{display:block;color:#785d20}.qr{width:200px;height:200px;max-width:100%;object-fit:contain}.muted{color:#6c6557;font-size:14px}#companyForm{border:1px solid #e7e0d3;border-radius:10px;padding:16px;margin-top:16px}#companyForm input{width:100%}.actions{display:flex;flex-wrap:wrap;gap:8px}.secondary{background:#f5f3ef;color:#26231e;border:1px solid #b7ad98}
+#clientModule{border-top:1px solid #e7e0d3;margin-top:22px;padding-top:18px}#clientModule input,#clientModule select{width:100%}#clientStatus:empty{display:none}#clientList{list-style:none;padding:0}#clientList li{border:1px solid #e7e0d3;border-radius:8px;margin:8px 0;padding:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}#clientList span{overflow-wrap:anywhere;min-width:0}.danger{background:#fff;color:#8d231e;border:1px solid #8d231e}
 </style>
 </head>
 <body>
@@ -23,15 +24,30 @@
 <label for="companyCnpj">CNPJ (opcional durante os testes)</label><input id="companyCnpj" inputmode="numeric" maxlength="18" placeholder="14 dígitos" aria-describedby="cnpjHint"><p id="cnpjHint" class="muted">A função atual aceita somente CNPJ numérico com 14 dígitos. Deixe vazio no teste inicial.</p>
 <div class="actions"><button id="saveCompany" type="submit">Salvar empresa</button><button id="cancelCompany" class="secondary" type="button">Cancelar</button></div>
 </form><p id="companyStatus" class="notice" role="status" aria-live="polite"></p>
-<div class="grid"><div class="tile"><b>Empresas</b>Cadastro e consulta de teste</div><div class="tile"><b>Clientes</b>Em desenvolvimento</div><div class="tile"><b>Documentos</b>Bloqueado para testes</div><div class="tile"><b>Tributos e honorários</b>Em desenvolvimento</div></div><p class="muted">Edição, exclusão, vínculo de clientes e envio de arquivos ainda não estão disponíveis.</p></section>
+<div id="clientModule">
+<h3>Gerenciamento de clientes</h3>
+<p class="muted">O cliente deve entrar com Google primeiro, usando a conta confirmada. Use somente contas de teste autorizadas.</p>
+<label for="clientCompany">Empresa</label><select id="clientCompany" required><option value="">Selecione uma empresa</option></select>
+<div class="actions"><button id="loadClients" type="button" class="secondary">Consultar clientes</button></div>
+<form id="clientForm" autocomplete="off">
+<label for="clientEmail">E-mail do cliente</label><input id="clientEmail" type="email" required maxlength="254" placeholder="cliente@exemplo.com">
+<button id="linkClient" type="submit">Vincular cliente</button>
+</form>
+<p id="clientStatus" class="notice" role="status" aria-live="polite"></p>
+<h4>Clientes vinculados à empresa selecionada</h4><ul id="clientList"></ul>
+</div>
+<div class="grid"><div class="tile"><b>Empresas</b>Cadastro e consulta de teste</div><div class="tile"><b>Clientes</b>Vinculação e consulta de teste</div><div class="tile"><b>Documentos</b>Bloqueado para testes</div><div class="tile"><b>Tributos e honorários</b>Em desenvolvimento</div></div><p class="muted">Edição e exclusão de empresas e envio de arquivos ainda não estão disponíveis.</p></section>
 </main><footer>RR Contabilidade Administrativa · Preparando sua empresa para o futuro!</footer>
 <script type="module">
 const $=id=>document.getElementById(id);
 const status=$('status'),login=$('login'),conta=$('conta'),entrar=$('entrar'),sair=$('sair'),mfa=$('mfa'),admin=$('admin');
 const portal='https://portal-cliente-rr-tr6g.vercel.app/';
 let client, generation=0, busy=false, pendingRender=false, enrollmentId=null, activeUserId=null, savedForUser=null;
+function clearClientModule(){
+ $('clientForm').reset();$('clientCompany').replaceChildren(new Option('Selecione uma empresa',''));$('clientStatus').textContent='';$('clientList').replaceChildren();
+}
 function closeCompany(){ $('companyForm').reset();$('companyForm').hidden=true;$('newCompany').setAttribute('aria-expanded','false'); }
-function reset(){conta.hidden=mfa.hidden=admin.hidden=true;login.hidden=true;activeUserId=null;closeCompany();$('companyStatus').textContent='';$('email').textContent='';$('empresasStatus').textContent='';$('companyList').replaceChildren();$('adminStatus').textContent='';$('mfaStatus').textContent='';$('enroll').hidden=$('setup').hidden=$('verify').hidden=$('factorLabel').hidden=true;$('factor').replaceChildren();$('code').value='';$('secret').textContent='';$('qr').removeAttribute('src');$('qr').hidden=true;enrollmentId=null;}
+function reset(){clearClientModule();conta.hidden=mfa.hidden=admin.hidden=true;login.hidden=true;activeUserId=null;closeCompany();$('companyStatus').textContent='';$('email').textContent='';$('empresasStatus').textContent='';$('companyList').replaceChildren();$('adminStatus').textContent='';$('mfaStatus').textContent='';$('enroll').hidden=$('setup').hidden=$('verify').hidden=$('factorLabel').hidden=true;$('factor').replaceChildren();$('code').value='';$('secret').textContent='';$('qr').removeAttribute('src');$('qr').hidden=true;enrollmentId=null;}
 function showFactors(factors){$('factor').replaceChildren();for(const f of factors){const opt=document.createElement('option');opt.value=f.id;opt.textContent=f.friendly_name||'Autenticador TOTP';$('factor').append(opt);}$('factorLabel').hidden=factors.length<2;$('verify').hidden=false;}
 async function render(){if(busy){pendingRender=true;return;}const current=++generation;reset();status.textContent='';try{
  const {data:{session},error:se}=await client.auth.getSession();if(current!==generation)return;if(se)throw se;if(!session){savedForUser=null;login.hidden=false;return;}
@@ -44,12 +60,66 @@ async function render(){if(busy){pendingRender=true;return;}const current=++gene
  if(aal.currentLevel==='aal2'&&aal.nextLevel==='aal2'){
   const {data:allowed,error:pe}=await client.rpc('rr_admin');if(current!==generation)return;if(pe||allowed!==true){status.textContent='A autorização administrativa não foi confirmada.';return;}
   const {data:companies,error:ce}=await client.from('rr_empresas').select('id,nome').order('nome').limit(100);if(current!==generation)return;if(ce){status.textContent=savedForUser===user.id?'Cadastro confirmado, mas não foi possível atualizar a lista.':'Não foi possível consultar empresas.';return;}
-  for(const c of companies){const li=document.createElement('li');li.textContent=c.nome;$('companyList').append(li);}$('adminStatus').textContent=`${companies.length}${companies.length===100?' ou mais':''} empresa(s) disponíveis.`;activeUserId=user.id;admin.hidden=false;if(savedForUser===user.id){$('companyStatus').textContent='Empresa cadastrada com sucesso!';}return;
+  for(const c of companies){const li=document.createElement('li');li.textContent=c.nome;$('companyList').append(li);$('clientCompany').add(new Option(c.nome,c.id));}$('adminStatus').textContent=`${companies.length}${companies.length===100?' ou mais':''} empresa(s) disponíveis.`;activeUserId=user.id;admin.hidden=false;if(savedForUser===user.id){$('companyStatus').textContent='Empresa cadastrada com sucesso!';}return;
  }
  mfa.hidden=false;const {data:fs,error:fe}=await client.auth.mfa.listFactors();if(current!==generation)return;if(fe)throw fe;const factors=(fs.totp||[]).filter(f=>f.status==='verified');if(factors.length)showFactors(factors);else if(aal.nextLevel==='aal2'){$('mfaStatus').textContent='Já existe um fator de outro tipo. Solicite revisão ao escritório.';}else $('enroll').hidden=false;
  }catch(e){if(current!==generation)return;admin.hidden=true;mfa.hidden=true;status.textContent='Não foi possível concluir a validação de segurança. Tente sair e entrar novamente.';if(conta.hidden)login.hidden=false;}}
-function setBusy(v){busy=v;for(const id of ['sair','enroll','verifyButton','entrar','newCompany','saveCompany','cancelCompany','companyName','companyCnpj'])$(id).disabled=v;}
+function setBusy(v){busy=v;for(const id of ['sair','enroll','verifyButton','entrar','newCompany','saveCompany','cancelCompany','companyName','companyCnpj','clientCompany','loadClients','clientEmail','linkClient'])$(id).disabled=v;for(const b of $('clientList').querySelectorAll('button'))b.disabled=v;}
 function finish(refresh=false){setBusy(false);const again=pendingRender||refresh;pendingRender=false;if(again)render();}
+async function checkClientAdmin(owner){
+ const {data:{user},error:ue}=await client.auth.getUser();
+ if(ue||!user||user.id!==owner||owner!==activeUserId||admin.hidden)throw Object.assign(new Error('auth'),{code:'42501'});
+ const {data:aal,error:ae}=await client.auth.mfa.getAuthenticatorAssuranceLevel();
+ if(ae||aal.currentLevel!=='aal2'||aal.nextLevel!=='aal2')throw Object.assign(new Error('auth'),{code:'42501'});
+ const {data:allowed,error:pe}=await client.rpc('rr_admin');
+ if(pe||allowed!==true)throw Object.assign(new Error('auth'),{code:'42501'});
+}
+async function loadClientRows(company){
+ const {data,error}=await client.rpc('rr_f3_listar_clientes',{p_empresa_id:company});
+ if(error)throw error;
+ if(!Array.isArray(data)||data.some(c=>c.empresa_id!==company||typeof c.user_id!=='string'))throw new Error('resultado');
+ const list=$('clientList');list.replaceChildren();
+ for(const c of data){
+  const li=document.createElement('li'),label=document.createElement('span'),b=document.createElement('button');
+  label.textContent=c.email||'Conta sem e-mail disponível';b.type='button';b.className='danger';b.textContent='Revogar acesso';b.disabled=busy;
+  b.addEventListener('click',()=>runClientAction('remove',c.user_id,c.email,company));
+  li.append(label,b);list.append(li);
+ }
+ return data.length;
+}
+async function runClientAction(action,userId=null,email=null,expectedCompany=null){
+ if(busy||admin.hidden||!activeUserId)return;
+ const company=$('clientCompany').value,owner=activeUserId,st=$('clientStatus');
+ if(!company||expectedCompany&&company!==expectedCompany){st.textContent='Selecione uma empresa válida.';return;}
+ if(action==='link'){email=$('clientEmail').value.trim();if(!email||email.length>254||!$('clientEmail').checkValidity()){st.textContent='Informe um e-mail válido.';return;}}
+ if(action==='remove'&&!window.confirm('Revogar o acesso de '+(email||'esta conta')+' somente à empresa selecionada?'))return;
+ setBusy(true);$('clientList').replaceChildren();st.textContent='Verificando autorização…';let refresh=false,mutationConfirmed=false;
+ try{
+  await checkClientAdmin(owner);
+  let message='';
+  if(action==='link'){
+   const {data,error}=await client.rpc('rr_f3_vincular_cliente',{p_email:email,p_empresa_id:company});
+   if(error)throw error;
+   if(!['Vinculo realizado com sucesso','Cliente ja vinculado'].includes(data))throw new Error('resultado');
+   mutationConfirmed=true;message=data==='Cliente ja vinculado'?'Cliente já vinculado.':'Cliente vinculado com sucesso.';$('clientEmail').value='';
+  }else if(action==='remove'){
+   const {data,error}=await client.rpc('rr_f3_remover_vinculo',{p_user_id:userId,p_empresa_id:company});
+   if(error)throw error;
+   if(typeof data!=='boolean')throw new Error('resultado');
+   mutationConfirmed=true;message=data?'Acesso revogado com sucesso.':'Vínculo já inexistente.';
+  }
+  const n=await loadClientRows(company);
+  st.textContent=(message?message+' ':'')+(n===0?'Nenhum cliente vinculado.':n+' cliente(s) vinculado(s).');
+ }catch(e){
+  $('clientList').replaceChildren();
+  if(e.code==='42501'){refresh=true;st.textContent='Autorização não confirmada. Entre novamente e valide o MFA.';}
+  else if(mutationConfirmed)st.textContent='Operação confirmada, mas a lista não foi atualizada. Consulte novamente.';
+  else if(e.message==='Cliente sem conta confirmada')st.textContent='Cliente sem conta confirmada. Solicite o primeiro login com Google.';
+  else if(e.message==='Cadastro ambiguo. Verifique o usuario')st.textContent='Cadastro ambíguo. Verifique a conta no escritório.';
+  else if(e.message==='Empresa nao encontrada')st.textContent='Empresa não encontrada. Atualize o portal.';
+  else st.textContent=action==='list'?'Não foi possível consultar os clientes.':'Não foi possível confirmar a operação. Consulte os vínculos antes de repetir.';
+ }finally{finish(refresh);}
+}
 async function init(){try{const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');client=createClient('https://yslcbklhbqpuprwruurx.supabase.co','sb_publishable_60Yl94MWnTez94jjmV5vlA_DVfjXl_-',{auth:{flowType:'pkce',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
  const q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.slice(1));const authError=q.has('error')||h.has('error');if(authError)history.replaceState(null,'',location.pathname);
  entrar.addEventListener('click',async()=>{if(busy)return;setBusy(true);status.textContent='Redirecionando para o Google…';try{const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:portal}});if(error)throw error;}catch(e){finish();status.textContent='Não foi possível iniciar o login com Google.';}});
@@ -76,6 +146,9 @@ async function init(){try{const {createClient}=await import('https://cdn.jsdeliv
   }catch(e){$('companyStatus').textContent=refresh?'A autorização não foi confirmada. Entre novamente e valide o MFA.':'Não foi possível confirmar o cadastro. Confira a lista antes de tentar novamente.';}
   finally{finish(saved||refresh);}
  });
+ $('clientCompany').addEventListener('change',()=>{$('clientList').replaceChildren();$('clientStatus').textContent='';});
+ $('loadClients').addEventListener('click',()=>runClientAction('list'));
+ $('clientForm').addEventListener('submit',ev=>{ev.preventDefault();runClientAction('link');});
  client.auth.onAuthStateChange(event=>{if(['SIGNED_IN','SIGNED_OUT','USER_UPDATED','TOKEN_REFRESHED','MFA_CHALLENGE_VERIFIED'].includes(event))setTimeout(()=>{if(busy){pendingRender=true;return;}if(event==='TOKEN_REFRESHED'&&enrollmentId)return;render();},0);});
  await render();if(authError)status.textContent='Não foi possível concluir o login com Google.';
  }catch(e){status.textContent='Não foi possível carregar o serviço de autenticação.';}}
