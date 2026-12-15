@@ -6,6 +6,7 @@
 <title>Portal do Cliente — RR Contabilidade</title>
 <style>
 *{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#f5f3ef;color:#26231e;font:16px system-ui,sans-serif}header{background:#171717;color:#e7c77c;padding:28px 20px}header div,main{max-width:900px;margin:auto}.brand{font:700 38px Georgia,serif;letter-spacing:3px}h1{font-size:28px;margin:16px 0 6px}small{letter-spacing:1.4px}main{padding:20px}section{background:white;border:1px solid #e7e0d3;border-radius:14px;padding:20px;margin-bottom:16px}h2{font-size:20px;margin:0 0 12px}p{line-height:1.55;overflow-wrap:anywhere}button{font:inherit;cursor:pointer;background:#24221d;color:#f0d28c;border:0;padding:12px 16px;border-radius:8px}button:disabled{opacity:.5;cursor:wait}button:focus-visible,input:focus-visible{outline:3px solid #926b21;outline-offset:3px}footer{text-align:center;color:#696355;font-size:13px;padding:24px}.notice{background:#fff4d6;border:1px solid #d9b969;border-radius:12px;padding:14px;line-height:1.5}ul{padding-left:22px;line-height:1.8}#status:empty,#mfaStatus:empty,#companyStatus:empty{display:none}input,select{font:inherit;padding:10px;border:1px solid #b7ad98;border-radius:8px;max-width:100%;margin:8px 0}label{display:block}code{overflow-wrap:anywhere;user-select:all}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.tile{border:1px solid #e7e0d3;padding:14px;border-radius:10px}.tile b{display:block;color:#785d20}.qr{width:200px;height:200px;max-width:100%;object-fit:contain}.muted{color:#6c6557;font-size:14px}#companyForm{border:1px solid #e7e0d3;border-radius:10px;padding:16px;margin-top:16px}#companyForm input{width:100%}.actions{display:flex;flex-wrap:wrap;gap:8px}.secondary{background:#f5f3ef;color:#26231e;border:1px solid #b7ad98}
+#documentPanel,#customerDocuments{margin-top:16px;border:1px solid #e7e0d3;border-radius:10px;padding:14px;min-width:0}#documentForm input,#documentForm select,#docCompany{width:100%;min-width:0}#docList,#publishedDocs{padding-left:0;list-style:none}#docList li,#publishedDocs li{border-top:1px solid #e7e0d3;padding:12px 0;overflow-wrap:anywhere}#docList button,#publishedDocs button{margin-top:6px;max-width:100%}section,.tile{min-width:0;overflow-wrap:anywhere}button{white-space:normal;max-width:100%}@media(max-width:480px){main{padding:10px}section{padding:12px}header{padding:20px 14px}.grid{grid-template-columns:minmax(0,1fr)}.actions button{flex:1 1 100%}}
 </style>
 </head>
 <body>
@@ -13,7 +14,7 @@
 <main>
 <p id="status" class="notice" role="status" aria-live="polite">Verificando sessão…</p>
 <section id="login" hidden><h2>Acesse sua conta</h2><p>Entre com a conta Google autorizada pelo escritório.</p><button id="entrar" type="button">Entrar com Google</button></section>
-<section id="conta" hidden><h2>Minha conta</h2><p id="email"></p><button id="sair" type="button">Sair</button><h2 style="margin-top:24px">Empresas vinculadas</h2><p id="empresasStatus" aria-live="polite"></p><p class="notice">Ambiente de validação. Não envie documentos fiscais ou dados de clientes reais.</p></section>
+<section id="conta" hidden><h2>Minha conta</h2><p id="email"></p><button id="sair" type="button">Sair</button><h2 style="margin-top:24px">Empresas vinculadas</h2><p id="empresasStatus" aria-live="polite"></p><ul id="myCompanies"></ul><div id="customerDocuments"><h3>Meus documentos publicados</h3><p id="publishedStatus" role="status"></p><ul id="publishedDocs"></ul><button id="reloadPublished" type="button" class="secondary">Atualizar documentos</button></div><p class="notice">Ambiente de validação. Não envie documentos fiscais ou dados de clientes reais.</p></section>
 <section id="mfa" hidden><h2>Segurança administrativa</h2><p>Para acessar o painel, valide um segundo fator com um aplicativo autenticador.</p><button id="enroll" type="button" hidden>Configurar autenticador</button><div id="setup" hidden><p>No Google Authenticator ou outro aplicativo TOTP, adicione uma conta por QR Code ou chave de configuração. Não compartilhe esta chave.</p><img id="qr" class="qr" alt="QR Code de configuração do autenticador" hidden><p>Chave manual: <code id="secret"></code></p></div><form id="verify" hidden><label id="factorLabel" hidden>Dispositivo<select id="factor"></select></label><label for="code">Código de 6 dígitos</label><input id="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"><button id="verifyButton" type="submit">Validar código</button></form><p id="mfaStatus" role="status" aria-live="polite"></p></section>
 <section id="admin" hidden><h2>Painel administrativo RR</h2><p>Segundo fator validado e autorização administrativa confirmada pelo banco.</p><h3>Empresas autorizadas</h3><p id="adminStatus" role="status"></p><ul id="companyList"></ul>
 <button id="newCompany" type="button" aria-controls="companyForm" aria-expanded="false">Cadastrar empresa</button>
@@ -38,13 +39,114 @@
 <ul id="clientList"></ul>
 <button id="reloadClients" class="secondary" type="button" disabled>Atualizar lista</button>
 </div>
-<div class="grid"><div class="tile"><b>Empresas</b>Cadastro e consulta de teste</div><div class="tile"><b>Clientes</b>Vinculação e consulta de teste</div><div class="tile"><b>Documentos</b>Bloqueado para testes</div><div class="tile"><b>Tributos e honorários</b>Em desenvolvimento</div></div><p class="muted">Edição e exclusão de empresas e envio de arquivos ainda não estão disponíveis.</p></section>
+<div id="documentPanel"><h3>Central de documentos — Fase 4</h3><p class="notice">Somente PDFs fictícios, até 10 MB, para validação. Confira a empresa antes de publicar.</p><label for="docCompany">Empresa</label><select id="docCompany"><option value="">Selecione uma empresa</option></select>
+<form id="documentForm" autocomplete="off"><label for="docTitle">Título</label><input id="docTitle" required maxlength="200"><label for="docCategory">Categoria</label><select id="docCategory" required><option value="Fiscal">Fiscal</option><option value="Tributario">Tributário</option><option value="Contabil">Contábil</option><option value="Trabalhista">Trabalhista</option><option value="Societario">Societário</option><option value="Outros">Outros</option></select><label for="docPeriod">Competência (mês)</label><input id="docPeriod" type="month"><label for="docDue">Vencimento (opcional)</label><input id="docDue" type="date"><label for="docFile">PDF fictício</label><input id="docFile" type="file" accept=".pdf,application/pdf" required><button id="saveDoc" type="submit">Enviar como rascunho</button></form><p id="docStatus" role="status" aria-live="polite"></p><ul id="docList"></ul><button id="reloadDocs" type="button" class="secondary">Atualizar lista</button></div>
+<div class="grid"><div class="tile"><b>Empresas</b>Cadastro e consulta de teste</div><div class="tile"><b>Clientes</b>Vinculação e consulta de teste</div><div class="tile"><b>Documentos</b>Central em validação</div><div class="tile"><b>Tributos e honorários</b>Em desenvolvimento</div></div><p class="muted">Edição e exclusão de empresas ainda não estão disponíveis. Envio somente de arquivos fictícios.</p></section>
 </main><footer>RR Contabilidade Administrativa · Preparando sua empresa para o futuro!</footer>
 <script type="module">
 const $=id=>document.getElementById(id);
 const status=$('status'),login=$('login'),conta=$('conta'),entrar=$('entrar'),sair=$('sair'),mfa=$('mfa'),admin=$('admin');
-const portal='https://portal-cliente-rr-tr6g.vercel.app/';
+// Cada ambiente usa seu proprio retorno OAuth; o Supabase precisa autorizar a URL exata.
+const portal=location.origin+'/';
 let client, generation=0, busy=false, pendingRender=false, enrollmentId=null, activeUserId=null, savedForUser=null;
+let documentUserId=null, companyNames=new Map(), adminSessionKey=null;
+// UI continuity only: RPCs and RLS still enforce authorization on every operation.
+function getAdminSessionKey(session){
+ try{
+  const segment=session?.access_token?.split('.')[1];if(!segment||!session?.user?.id)return null;
+  const base64=segment.replace(/-/g,'+').replace(/_/g,'/');
+  const claims=JSON.parse(atob(base64.padEnd(Math.ceil(base64.length/4)*4,'=')));
+  if(claims.aal!=='aal2'||claims.sub!==session.user.id||typeof claims.session_id!=='string'||!claims.session_id)return null;
+  return claims.sub+':'+claims.session_id;
+ }catch{return null;}
+}
+const docFields=['docTitle','docCategory','docPeriod','docDue','docFile','saveDoc','reloadDocs'];
+const docColumns='id,empresa_id,titulo,categoria,competencia,vencimento,arquivo_path,status';
+function syncDocs(){
+ const a=!!activeUserId&&!admin.hidden, c=a&&!!$('docCompany').value;
+ $('docCompany').disabled=busy||!a;
+ for(const id of docFields)$(id).disabled=busy||!c;
+ $('reloadPublished').disabled=busy||!documentUserId;
+ for(const b of document.querySelectorAll('#docList button,#publishedDocs button'))b.disabled=busy;
+}
+function resetDocs(){
+ documentUserId=null;companyNames=new Map();$('myCompanies').replaceChildren();
+ $('docCompany').replaceChildren(new Option('Selecione uma empresa',''));
+ $('documentForm').reset();$('docList').replaceChildren();$('publishedDocs').replaceChildren();
+ $('docStatus').textContent='';$('publishedStatus').textContent='';syncDocs();
+}
+function docContext(owner,company){return !!owner&&activeUserId===owner&&!admin.hidden&&$('docCompany').value===company;}
+function addDocRow(list,d,owner,administrative){
+ const li=document.createElement('li'),title=document.createElement('strong'),details=document.createElement('p');
+ title.textContent=d.titulo;
+ details.textContent=[companyNames.get(d.empresa_id)||'Empresa autorizada',d.categoria,d.competencia?'Competência: '+d.competencia.slice(0,7):'',d.vencimento?'Vencimento: '+d.vencimento:'',administrative?d.status:''].filter(Boolean).join(' · ');
+ li.append(title,details);
+ const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='Baixar PDF';b.disabled=busy;b.addEventListener('click',()=>downloadDoc(d,owner,administrative));li.append(b);
+ if(administrative&&d.status==='rascunho'){
+  const p=document.createElement('button');p.type='button';p.textContent='Publicar';p.disabled=busy;p.addEventListener('click',()=>documentAction('publish',d));li.append(document.createTextNode(' '),p);
+ }
+ list.append(li);
+}
+async function loadPublished(owner,current){
+ const {data,error}=await client.from('rr_documentos').select(docColumns).eq('status','publicado').order('criado_em',{ascending:false}).limit(100);
+ if(generation!==current||documentUserId!==owner)return;
+ $('publishedDocs').replaceChildren();
+ if(error||!Array.isArray(data)){$('publishedStatus').textContent='Não foi possível consultar documentos.';return;}
+ for(const d of data)addDocRow($('publishedDocs'),d,owner,false);
+ $('publishedStatus').textContent=data.length?data.length+(data.length===100?' (limite da consulta)':'')+' documento(s) publicado(s).':'Nenhum documento publicado.';
+}
+async function loadAdminDocs(owner,company){
+ const {data,error}=await client.from('rr_documentos').select(docColumns).eq('empresa_id',company).order('criado_em',{ascending:false}).limit(100);
+ if(error||!Array.isArray(data))throw error||new Error('resultado');
+ if(!docContext(owner,company))return;
+ $('docList').replaceChildren();
+ for(const d of data){if(d.empresa_id!==company)throw new Error('resultado');addDocRow($('docList'),d,owner,true);}
+ return data.length===100?'Lista limitada a 100 documentos.':data.length+' documento(s).';
+}
+async function downloadDoc(d,owner,administrative){
+ if(busy||documentUserId!==owner||!owner||!d.arquivo_path.startsWith(d.empresa_id+'/'))return;
+ if(administrative&&!docContext(owner,d.empresa_id))return;
+ const target=$(administrative?'docStatus':'publishedStatus');
+ setBusy(true);target.textContent='Preparando download autenticado…';
+ try{
+  const {data:{user},error:ue}=await client.auth.getUser();if(ue||user?.id!==owner)throw new Error('auth');
+  if(administrative)await ensureClientAdmin(owner);
+  const {data,error}=await client.storage.from('rr-documentos').download(d.arquivo_path);
+  if(error||!(data instanceof Blob))throw error||new Error('download');
+  const {data:{user:after},error:ae}=await client.auth.getUser();if(ae||after?.id!==owner||documentUserId!==owner)throw new Error('auth');
+  const url=URL.createObjectURL(data),a=document.createElement('a');a.href=url;a.download=(d.titulo.replace(/[^a-zA-Z0-9À-ÿ _-]/g,'_').slice(0,100)||'documento')+'.pdf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);target.textContent='Download solicitado.';
+ }catch(e){target.textContent='Download não autorizado ou arquivo indisponível.';}finally{finish();}
+}
+async function documentAction(action,d){
+ if(busy||!activeUserId||admin.hidden)return;
+ const owner=activeUserId,company=$('docCompany').value;if(!docContext(owner,company))return;
+ if(action==='publish'&&(!d||d.empresa_id!==company||d.status!=='rascunho'||!window.confirm('Publicar o documento '+d.titulo+' para '+(companyNames.get(company)||'a empresa selecionada')+'?')))return;
+ const title=$('docTitle').value.trim(),category=$('docCategory').value,period=$('docPeriod').value,due=$('docDue').value,file=$('docFile').files[0];
+ if(action==='upload'&&(!title||title.length>200||!file||!/\.pdf$/i.test(file.name)||file.size<5||file.size>10485760)){$('docStatus').textContent='Informe um título e um PDF fictício de até 10 MB.';return;}
+ setBusy(true);let uploadedPath=null,attemptedPath=null,completed=false,refresh=false;
+ $('docStatus').textContent='Processando…';
+ try{
+  await ensureClientAdmin(owner);if(!docContext(owner,company))throw new Error('auth');
+  if(action==='upload'){
+   const signature=new TextDecoder().decode(await file.slice(0,5).arrayBuffer());if(signature!=='%PDF-')throw new Error('pdf');
+   const path=company+'/'+crypto.randomUUID()+'.pdf';
+   attemptedPath=path;
+   const {error:uploadError}=await client.storage.from('rr-documentos').upload(path,file,{contentType:'application/pdf',upsert:false});if(uploadError)throw uploadError;uploadedPath=path;
+   const {data,error}=await client.rpc('rr_f4_cadastrar_documento',{p_empresa_id:company,p_titulo:title,p_categoria:category,p_competencia:period?period+'-01':null,p_vencimento:due||null,p_arquivo_path:path});
+   if(error||typeof data!=='string')throw error||new Error('resultado');
+   completed=true;$('documentForm').reset();
+  }else if(action==='publish'){
+   const {data,error}=await client.rpc('rr_f4_publicar_documento',{p_documento_id:d.id});if(error||data!==d.id)throw error||new Error('resultado');completed=true;
+  }
+  const message=await loadAdminDocs(owner,company);
+  if(action==='publish')await loadPublished(owner,generation);
+  $('docStatus').textContent=(completed?(action==='upload'?'Rascunho cadastrado. ':'Publicação confirmada. '):'')+(message||'');
+ }catch(e){
+  if(e.message==='auth'||e.code==='42501')refresh=true;
+  $('docList').replaceChildren();
+  $('docStatus').textContent=completed?'Operação confirmada, mas a lista não pôde ser atualizada.':attemptedPath?(uploadedPath?'Arquivo enviado; cadastro não confirmado. ':'Envio não confirmado. ')+'Não reenvie antes de conferir. Caminho de teste: '+attemptedPath:e.message==='pdf'?'O arquivo não possui cabeçalho PDF.':refresh?'Acesso não confirmado. Valide o segundo fator.':'Operação não confirmada. Atualize a lista antes de repetir.';
+ }finally{finish(refresh);}
+}
 function closeCompany(){ $('companyForm').reset();$('companyForm').hidden=true;$('newCompany').setAttribute('aria-expanded','false'); }
 function syncClientControls(){
  const available=!!activeUserId&&!admin.hidden&&!!$('clientCompany').value;
@@ -57,26 +159,29 @@ function resetClients(){
  $('linkClientForm').reset();$('clientList').replaceChildren();$('clientStatus').textContent='';
  syncClientControls();
 }
-function reset(){conta.hidden=mfa.hidden=admin.hidden=true;login.hidden=true;activeUserId=null;resetClients();closeCompany();$('companyStatus').textContent='';$('email').textContent='';$('empresasStatus').textContent='';$('companyList').replaceChildren();$('adminStatus').textContent='';$('mfaStatus').textContent='';$('enroll').hidden=$('setup').hidden=$('verify').hidden=$('factorLabel').hidden=true;$('factor').replaceChildren();$('code').value='';$('secret').textContent='';$('qr').removeAttribute('src');$('qr').hidden=true;enrollmentId=null;}
+function reset(){conta.hidden=mfa.hidden=admin.hidden=true;login.hidden=true;activeUserId=null;adminSessionKey=null;resetClients();resetDocs();closeCompany();$('companyStatus').textContent='';$('email').textContent='';$('empresasStatus').textContent='';$('companyList').replaceChildren();$('adminStatus').textContent='';$('mfaStatus').textContent='';$('enroll').hidden=$('setup').hidden=$('verify').hidden=$('factorLabel').hidden=true;$('factor').replaceChildren();$('code').value='';$('secret').textContent='';$('qr').removeAttribute('src');$('qr').hidden=true;enrollmentId=null;}
 function showFactors(factors){$('factor').replaceChildren();for(const f of factors){const opt=document.createElement('option');opt.value=f.id;opt.textContent=f.friendly_name||'Autenticador TOTP';$('factor').append(opt);}$('factorLabel').hidden=factors.length<2;$('verify').hidden=false;}
 async function render(){if(busy){pendingRender=true;return;}const current=++generation;reset();status.textContent='';try{
  const {data:{session},error:se}=await client.auth.getSession();if(current!==generation)return;if(se)throw se;if(!session){savedForUser=null;login.hidden=false;return;}
  const {data:{user},error:ue}=await client.auth.getUser();if(current!==generation)return;if(ue||!user)throw ue||new Error('session');
  if(savedForUser&&savedForUser!==user.id)savedForUser=null;
  $('email').textContent=user.email||'Conta autenticada';conta.hidden=false;
- const {data:rows,error:qe}=await client.from('rr_empresas').select('id').limit(100);if(current!==generation)return;$('empresasStatus').textContent=qe?'Não foi possível consultar permissões.':rows.length?`${rows.length}${rows.length===100?' ou mais':''} empresa(s) disponível(is) para esta conta.`:'Nenhuma empresa autorizada para esta conta.';
+ const {data:rows,error:qe}=await client.from('rr_empresas').select('id,nome').order('nome').limit(100);if(current!==generation)return;$('empresasStatus').textContent=qe?'Não foi possível consultar permissões.':rows.length?`${rows.length}${rows.length===100?' ou mais':''} empresa(s) disponível(is) para esta conta.`:'Nenhuma empresa autorizada para esta conta.';
+ documentUserId=user.id;
+ if(!qe&&Array.isArray(rows)){for(const c of rows){companyNames.set(c.id,c.nome);const li=document.createElement('li');li.textContent=c.nome;$('myCompanies').append(li);}}
+ syncDocs();await loadPublished(user.id,current);if(current!==generation)return;
  const {data:member,error:me}=await client.from('rr_admins').select('user_id').eq('user_id',user.id).maybeSingle();if(current!==generation)return;if(me){status.textContent='Não foi possível verificar o perfil administrativo.';return;}if(!member)return;
  const {data:aal,error:ae}=await client.auth.mfa.getAuthenticatorAssuranceLevel();if(current!==generation)return;if(ae)throw ae;
  if(aal.currentLevel==='aal2'&&aal.nextLevel==='aal2'){
   const {data:allowed,error:pe}=await client.rpc('rr_admin');if(current!==generation)return;if(pe||allowed!==true){status.textContent='A autorização administrativa não foi confirmada.';return;}
   const {data:companies,error:ce}=await client.from('rr_empresas').select('id,nome').order('nome').limit(100);if(current!==generation)return;if(ce){status.textContent=savedForUser===user.id?'Cadastro confirmado, mas não foi possível atualizar a lista.':'Não foi possível consultar empresas.';return;}
-  for(const c of companies){const li=document.createElement('li');li.textContent=c.nome;$('companyList').append(li);}$('adminStatus').textContent=`${companies.length}${companies.length===100?' ou mais':''} empresa(s) disponíveis.`;activeUserId=user.id;admin.hidden=false;
-  for(const c of companies){const opt=document.createElement('option');opt.value=c.id;opt.textContent=c.nome;$('clientCompany').append(opt);}
-  syncClientControls();if(savedForUser===user.id){$('companyStatus').textContent='Empresa cadastrada com sucesso!';}return;
+  for(const c of companies){const li=document.createElement('li');li.textContent=c.nome;$('companyList').append(li);}$('adminStatus').textContent=`${companies.length}${companies.length===100?' ou mais':''} empresa(s) disponíveis.`;activeUserId=user.id;adminSessionKey=session.user?.id===user.id?getAdminSessionKey(session):null;admin.hidden=false;
+  for(const c of companies){const opt=document.createElement('option');opt.value=c.id;opt.textContent=c.nome;$('clientCompany').append(opt);$('docCompany').append(new Option(c.nome,c.id));companyNames.set(c.id,c.nome);}
+  syncClientControls();syncDocs();if(savedForUser===user.id){$('companyStatus').textContent='Empresa cadastrada com sucesso!';}return;
  }
  mfa.hidden=false;const {data:fs,error:fe}=await client.auth.mfa.listFactors();if(current!==generation)return;if(fe)throw fe;const factors=(fs.totp||[]).filter(f=>f.status==='verified');if(factors.length)showFactors(factors);else if(aal.nextLevel==='aal2'){$('mfaStatus').textContent='Já existe um fator de outro tipo. Solicite revisão ao escritório.';}else $('enroll').hidden=false;
  }catch(e){if(current!==generation)return;admin.hidden=true;mfa.hidden=true;status.textContent='Não foi possível concluir a validação de segurança. Tente sair e entrar novamente.';if(conta.hidden)login.hidden=false;}}
-function setBusy(v){busy=v;for(const id of ['sair','enroll','verifyButton','entrar','newCompany','saveCompany','cancelCompany','companyName','companyCnpj'])$(id).disabled=v;syncClientControls();}
+function setBusy(v){busy=v;for(const id of ['sair','enroll','verifyButton','entrar','newCompany','saveCompany','cancelCompany','companyName','companyCnpj'])$(id).disabled=v;syncClientControls();syncDocs();}
 function finish(refresh=false){setBusy(false);const again=pendingRender||refresh;pendingRender=false;if(again)render();}
 async function ensureClientAdmin(owner){
  const {data:{user},error:ue}=await client.auth.getUser();
@@ -168,7 +273,18 @@ async function init(){try{const {createClient}=await import('https://cdn.jsdeliv
  $('clientCompany').addEventListener('change',()=>{$('clientList').replaceChildren();$('clientStatus').textContent='';$('clientEmail').value='';syncClientControls();if($('clientCompany').value)clientAction('list');});
  $('reloadClients').addEventListener('click',()=>clientAction('list'));
  $('linkClientForm').addEventListener('submit',ev=>{ev.preventDefault();clientAction('link');});
- client.auth.onAuthStateChange(event=>{if(['SIGNED_IN','SIGNED_OUT','USER_UPDATED','TOKEN_REFRESHED','MFA_CHALLENGE_VERIFIED'].includes(event))setTimeout(()=>{if(busy){pendingRender=true;return;}if(event==='TOKEN_REFRESHED'&&enrollmentId)return;render();},0);});
+ $('docCompany').addEventListener('change',()=>{$('docList').replaceChildren();$('docStatus').textContent='';$('documentForm').reset();syncDocs();if($('docCompany').value)documentAction('list');});
+ $('reloadDocs').addEventListener('click',()=>documentAction('list'));
+ $('documentForm').addEventListener('submit',ev=>{ev.preventDefault();documentAction('upload');});
+ $('reloadPublished').addEventListener('click',async()=>{if(busy||!documentUserId)return;const owner=documentUserId,current=generation;setBusy(true);try{await loadPublished(owner,current);}catch(e){$('publishedDocs').replaceChildren();$('publishedStatus').textContent='Consulta indisponível.';}finally{finish();}});
+ client.auth.onAuthStateChange((event,session)=>{
+  if(!['SIGNED_IN','SIGNED_OUT','USER_UPDATED','TOKEN_REFRESHED','MFA_CHALLENGE_VERIFIED'].includes(event))return;
+  const key=getAdminSessionKey(session);
+  // Supabase can emit SIGNED_IN again when a mobile file picker returns focus.
+  // Do not reset the form/list for a routine event in the already validated session.
+  if((event==='SIGNED_IN'||event==='TOKEN_REFRESHED')&&key&&key===adminSessionKey&&activeUserId===session.user.id&&!admin.hidden)return;
+  setTimeout(()=>{if(busy){pendingRender=true;return;}if(event==='TOKEN_REFRESHED'&&enrollmentId)return;render();},0);
+ });
  await render();if(authError)status.textContent='Não foi possível concluir o login com Google.';
  }catch(e){status.textContent='Não foi possível carregar o serviço de autenticação.';}}
 init();
