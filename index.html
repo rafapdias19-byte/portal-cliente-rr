@@ -456,14 +456,70 @@ function rr8Render(rows,period){
    node('div',label+': '+rr7Money(value));const bar=node('div','');bar.setAttribute('aria-hidden','true');bar.style.cssText='height:9px;margin:5px 0 10px;border-radius:3px;background:'+color+';width:'+Math.min(100,100*Math.abs(value)/max)+'%';
   }
  }
+ rr9Render(rows,period,root);
  $('rr8Print').hidden=false;
 }
+
+function rr9Render(rows,period,root){
+ const section=document.createElement('div');section.style.cssText='border-top:1px solid #b99a50;margin-top:22px;padding-top:12px';root.append(section);
+ function node(tag,value,parent=section){const e=document.createElement(tag);e.textContent=value;parent.append(e);return e;}
+ const pct=n=>Number.isFinite(n)?n.toFixed(2).replace('.',',')+'%':'Não aplicável';
+ const margin=v=>v.net>0?100*v.profit/v.net:null;
+ const growth=(a,b)=>b>0?pct(100*(a-b)/b):'Não aplicável (base anterior não positiva)';
+ const pp=(a,b)=>a!==null&&b!==null?(a-b).toFixed(2).replace('.',',')+' p.p.':'Não aplicável';
+ const selected=rows.find(d=>d.competencia===period);
+ const previous=rows.find(d=>d.competencia===rr8MonthOffset(period,-1));
+ node('h3','Fase 9 — Inteligência Financeira').style.color='#d5b76b';
+ node('p','Análise gerencial baseada exclusivamente nas DREs publicadas. Não representa fluxo de caixa nem retorno sobre capital investido.');
+ if(selected){
+  const v=rr8Values(selected),m=margin(v);
+  const metrics=[['Margem bruta',v.net>0?pct(100*v.gross/v.net):'Não aplicável'],['Margem operacional',v.net>0?pct(100*rr7Calc(selected).oper/v.net):'Não aplicável'],['Margem líquida',m===null?'Não aplicável':pct(m)],['Custos sobre receita líquida',v.net>0?pct(100*rr7Cents(selected.custos)/v.net):'Não aplicável'],['Despesas operacionais sobre receita líquida',v.net>0?pct(100*rr7Cents(selected.despesas)/v.net):'Não aplicável']];
+  const grid=node('div','');grid.className='grid';
+  for(const [label,value] of metrics){const t=node('div','',grid);t.style.cssText='padding:10px;border:1px solid #b99a50;border-radius:8px';node('small',label,t);node('p',value,t).style.cssText='font-weight:bold;margin:5px 0';}
+  node('h4','Diagnóstico e recomendações');
+  node('p',v.profit<0?'Atenção: prejuízo no período. Revise preços, custos, despesas e receitas não recorrentes.':v.profit===0?'Resultado nulo: revise a margem de contribuição e os gastos fixos.':'Resultado positivo no período. Acompanhe a margem e confirme a geração de caixa antes de distribuir lucros.');
+  if(previous){
+   const b=rr8Values(previous),bm=margin(b);
+   node('p','Faturamento versus mês anterior: '+growth(v.r,b.r)+' | Variação da margem líquida: '+pp(m,bm)+'.');
+   node('p','Custos: '+growth(rr7Cents(selected.custos),rr7Cents(previous.custos))+' | Despesas operacionais: '+growth(rr7Cents(selected.despesas),rr7Cents(previous.despesas))+'.');
+   if(m!==null&&bm!==null&&m<bm)node('p','Alerta: redução da margem líquida. Investigue alterações no mix, preços, custos e despesas.').style.color='#f3bd83';
+   if(v.r<b.r)node('p','Alerta: faturamento menor que no mês anterior. Avalie volume de vendas e sazonalidade.');
+  }else node('p','Comparação mensal indisponível: mês anterior não publicado.');
+ }else node('p','Publique a DRE da competência selecionada para gerar o diagnóstico mensal.');
+ const year=period.slice(0,4),prevYear=String(Number(year)-1);
+ const current=rows.filter(d=>d.competencia.startsWith(year)&&d.competencia<=period);
+ const pairs=current.map(d=>[d,rows.find(p=>p.competencia===prevYear+d.competencia.slice(4))]).filter(pair=>pair[1]);
+ node('h4','Comparativo anual — mesmos meses publicados');
+ if(pairs.length){
+  const a=rr8Sum(pairs.map(p=>p[0])),b=rr8Sum(pairs.map(p=>p[1]));
+  node('p',pairs.length+' mês(es) comparável(is) de '+Number(period.slice(5,7))+' possíveis. Não é uma comparação de anos completos se houver meses ausentes.');
+  node('p','Faturamento '+year+': '+rr7Money(a.r)+' | '+prevYear+': '+rr7Money(b.r)+' | Variação: '+growth(a.r,b.r)+'.');
+  node('p','Resultado líquido '+year+': '+rr7Money(a.profit)+' | '+prevYear+': '+rr7Money(b.profit)+' | Variação de margem: '+pp(margin(a),margin(b))+'.');
+ }else node('p','Sem competências equivalentes publicadas nos dois anos.');
+ node('h4','Simulação de ponto de equilíbrio operacional');
+ node('p','A DRE não separa gastos fixos e variáveis. Informe premissas mensais em reais e percentual; o resultado é uma simulação, não uma apuração contábil.');
+ const form=node('div','');form.className='rr9-no-print grid';
+ function field(label,min,max,step){const l=node('label',label,form),i=document.createElement('input');i.type='number';i.min=String(min);i.max=String(max);i.step=String(step);i.style.width='100%';l.append(i);return i;}
+ const fixed=field('Gastos fixos operacionais (R$)',0,999999999999.99,0.01);
+ const rate=field('Gastos variáveis sobre faturamento (%)',0,100,0.01);
+ const output=node('p','Simulação não calculada.');output.setAttribute('role','status');
+ function calculate(){
+  if(fixed.value===''||rate.value===''||!fixed.checkValidity()||!rate.checkValidity()||Number(rate.value)>=100){output.textContent='Simulação não calculada. Informe gastos fixos válidos e percentual variável inferior a 100%.';return;}
+  const f=Number(fixed.value),r=Number(rate.value),be=f/(1-r/100);
+  if(!Number.isFinite(be)){output.textContent='Premissas inválidas.';return;}
+  output.textContent='Premissas: gastos fixos '+rr7Money(Math.round(f*100))+'; gastos variáveis '+pct(r)+'. Ponto de equilíbrio estimado: '+rr7Money(Math.round(be*100))+' de faturamento mensal.';
+  if(selected){const gap=rr8Values(selected).r/100-be;output.textContent+=' Faturamento observado '+(gap>=0?'acima':'abaixo')+' do ponto simulado em '+rr7Money(Math.round(Math.abs(gap)*100))+'.';}
+ }
+ fixed.addEventListener('input',calculate);rate.addEventListener('input',calculate);
+ node('p','Rentabilidade sobre patrimônio ou ativos não calculada: exige dados patrimoniais além da DRE.');
+}
+
 function rr8PrintReport(){
  if(busy||$('rr8Print').hidden||!rr7Context(documentUserId,$('rr7Company').value,rr7Period(),generation))return;
  const w=window.open('','_blank');if(!w){$('rr8Status').textContent='Permita a abertura de janela para imprimir.';return;}w.opener=null;
- const doc=w.document;doc.title='Dashboard Financeiro — RR Contabilidade';const h=doc.createElement('h1');h.textContent='RR Contabilidade Administrativa — Dashboard Financeiro';
+ const doc=w.document;doc.title='Dashboard e Inteligência Financeira — RR Contabilidade';const h=doc.createElement('h1');h.textContent='RR Contabilidade Administrativa — Dashboard e Inteligência Financeira';
  const p=doc.createElement('p');p.textContent=$('rr7Company').selectedOptions[0].textContent+' | '+$('rr7Month').value+' | '+$('rr8Status').textContent;
- const style=doc.createElement('style');style.textContent='body{font:14px system-ui;color:#222;margin:24px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}h4,h5{break-after:avoid}.grid>div{break-inside:avoid}@media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}';doc.head.append(style);
+ const style=doc.createElement('style');style.textContent='body{font:14px system-ui;color:#222;margin:24px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}h4,h5{break-after:avoid}.grid>div{break-inside:avoid}.rr9-no-print{display:none!important}@media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}';doc.head.append(style);
  doc.body.append(h,p,doc.importNode($('rr8Content'),true));w.print();
 }
 
@@ -488,10 +544,10 @@ async function rr7Action(action){
   if(error)throw error;
   if(data){if(data.empresa_id!==company||data.competencia!==period)throw new Error('resultado');rr7Show(data);}
   $('rr7Status').textContent=written?'Gravação confirmada.':data?'DRE consultada.':'Nenhuma DRE disponível para esta competência.';
-  const {data:history,error:he}=await client.from('rr_dre').select(rr7Cols).eq('empresa_id',company).eq('status','publicado').lte('competencia',period).order('competencia',{ascending:false}).limit(12);
+  const {data:history,error:he}=await client.from('rr_dre').select(rr7Cols).eq('empresa_id',company).eq('status','publicado').gte('competencia',rr8MonthOffset(period,-23)).lte('competencia',period).order('competencia',{ascending:false}).limit(24);
   if(!rr7Context(owner,company,period,current))return;
   if(he||!Array.isArray(history)||history.some(d=>d.empresa_id!==company||d.status!=='publicado')){$('rr7Status').textContent+=' Histórico indisponível.';rr8Clear('Histórico indisponível.');return;}
-  rr7ShowHistory(history);
+  rr7ShowHistory(history.filter(d=>d.competencia>=rr8MonthOffset(period,-11)));
   try{rr8Render(history,period);}catch(e){rr8Clear("Não foi possível calcular o dashboard.");}
  }catch(e){if(rr7Context(owner,company,period,current)){rr7Clear();$('rr7Status').textContent=written?'Gravação confirmada, mas consulta indisponível.':'DRE indisponível ou gravação não confirmada. Consulte o escritório antes de repetir.';}}
  finally{finish();}
