@@ -457,6 +457,7 @@ function rr8Render(rows,period){
   }
  }
  rr9Render(rows,period,root);
+ rr10Render(rows,period,root);
  $('rr8Print').hidden=false;
 }
 
@@ -514,10 +515,88 @@ function rr9Render(rows,period,root){
  node('p','Rentabilidade sobre patrimônio ou ativos não calculada: exige dados patrimoniais além da DRE.');
 }
 
+function rr10Project(base,g,d,c,f,a,b,t,goal){
+ const out=[];
+ for(let i=1;i<=12;i++){
+  const receita=Math.round(base*Math.pow(1+g/100,i)),deducoes=Math.round(receita*d/100),custos=Math.round(receita*c/100),net=receita-deducoes,oper=net-custos-f,profit=oper+a-b-t;
+  const row={receita,deducoes,custos,net,oper,profit,goal,f,a,b,t};
+  if(!Object.values(row).every(Number.isSafeInteger))throw new Error('Valores fora do limite');
+  out.push(row);
+ }
+ return out;
+}
+
+function rr10Render(rows,period,root){
+ const section=document.createElement('div');section.style.cssText='border-top:1px solid #b99a50;margin-top:22px;padding-top:12px';root.append(section);
+ function node(tag,value,parent=section){const e=document.createElement(tag);e.textContent=value;parent.append(e);return e;}
+ const money=rr7Money,pct=n=>n.toFixed(2).replace('.',',')+'%';
+ node('h3','Fase 10 — Planejamento Financeiro e Projeções').style.color='#d5b76b';
+ node('p','Simulação de DRE para os 12 meses seguintes à competência-base. Não é previsão de caixa, orçamento aprovado ou cálculo tributário. As premissas são editáveis e não são gravadas.');
+ const eligible=rows.filter(d=>d.status==='publicado'&&d.competencia<=period&&rr7Cents(d.receita)>0&&rr7Fields.every(([k])=>d[k]!==null&&Number.isFinite(Number(d[k]))&&Number(d[k])>=0)).sort((a,b)=>b.competencia.localeCompare(a.competencia));
+ if(!eligible.length){node('p','É necessária uma DRE publicada com receita bruta positiva e valores válidos.');return;}
+ const controls=node('div','');controls.className='rr9-no-print';
+ const label=node('label','Competência-base publicada',controls);
+ const select=node('select','',label);select.style.width='100%';
+ for(const d of eligible)select.append(new Option(d.competencia.slice(0,7),d.competencia));
+ const grid=node('div','',controls);grid.className='grid';
+ function field(name,min,max,step){const l=node('label',name,grid),el=node('input','',l);el.type='number';el.min=String(min);el.max=String(max);el.step=String(step);el.required=true;el.style.width='100%';return el;}
+ const p=field('Crescimento mensal pessimista (%)',-99,100,.01),r=field('Crescimento mensal realista (%)',-99,100,.01),o=field('Crescimento mensal otimista (%)',-99,100,.01);
+ const d=field('Deduções sobre receita bruta (%)',0,100,.01),c=field('Custos variáveis sobre receita bruta (%)',0,100,.01);
+ const f=field('Despesas operacionais fixas mensais (R$)',0,999999999999.99,.01),a=field('Outras receitas mensais (R$)',0,999999999999.99,.01),b=field('Outras despesas mensais (R$)',0,999999999999.99,.01),t=field('IRPJ/CSLL mensal estimado (R$)',0,999999999999.99,.01),goal=field('Meta mensal de receita bruta (R$)',0,999999999999.99,.01);
+ node('p','Premissas iniciais: deduções e custos proporcionais à receita bruta; despesas operacionais, outras receitas/despesas e IRPJ/CSLL constantes. Confirme a classificação fixa/variável e ajuste o tributo conforme o regime; o crescimento é composto mensalmente.',controls);
+ const scenarioLabel=node('label','Cenário para detalhamento',controls),scenario=node('select','',scenarioLabel);scenario.style.width='100%';
+ ['Pessimista','Realista','Otimista'].forEach((name,i)=>scenario.append(new Option(name,String(i))));scenario.value='1';
+ const reset=node('button','Restaurar premissas da DRE',controls);reset.type='button';reset.className='secondary';
+ const result=node('div','');const fields=[p,r,o,d,c,f,a,b,t,goal];
+ function defaults(){
+  const base=eligible.find(x=>x.competencia===select.value),revenue=Number(base.receita);
+  const values=[-2,0,2,100*Number(base.deducoes)/revenue,100*Number(base.custos)/revenue,Number(base.despesas),Number(base.outras_receitas),Number(base.outras_despesas),Number(base.irpj_csll),revenue];
+  fields.forEach((el,i)=>el.value=values[i].toFixed(2));calculate();
+ }
+ function calculate(){
+  result.replaceChildren();
+  if(fields.some(el=>!el.checkValidity()||el.value==='')){node('p','Informe premissas válidas nos limites indicados.',result);return;}
+  const [pg,rg,og,dr,cr,fx,ar,bd,tx,mg]=fields.map(el=>Number(el.value));
+  if(pg>rg||rg>og){node('p','O crescimento pessimista deve ser menor ou igual ao realista, e o realista menor ou igual ao otimista.',result);return;}
+  const base=eligible.find(x=>x.competencia===select.value);
+  if(!base)return;
+  const baseRevenue=rr7Cents(base.receita),fixed=rr7Cents(fx),otherR=rr7Cents(ar),otherD=rr7Cents(bd),tax=rr7Cents(tx),target=rr7Cents(mg);
+  let projections;
+  try{projections=[pg,rg,og].map(g=>rr10Project(baseRevenue,g,dr,cr,fixed,otherR,otherD,tax,target));if(projections.some(arr=>['receita','net','custos','profit','oper','deducoes'].some(k=>!Number.isSafeInteger(arr.reduce((s,x)=>s+x[k],0)))))throw new Error('limite');}
+  catch(e){node('p','Valores projetados fora do limite seguro. Reduza as premissas.',result);return;}
+  const idx=Number(scenario.value),names=['Pessimista','Realista','Otimista'];
+  const chosen=projections[idx],sum=(arr,key)=>arr.reduce((s,x)=>s+x[key],0);
+  node('p','Base '+base.competencia.slice(0,7)+' | Receita bruta '+money(baseRevenue)+' | Horizonte '+rr8MonthOffset(base.competencia,1).slice(0,7)+' a '+rr8MonthOffset(base.competencia,12).slice(0,7),result);
+  node('p','Crescimento mensal: '+[pg,rg,og].map(pct).join(' / ')+' (pessimista / realista / otimista). Deduções '+pct(dr)+'; custos variáveis '+pct(cr)+'; despesas fixas '+money(fixed)+'; outras receitas '+money(otherR)+'; outras despesas '+money(otherD)+'; IRPJ/CSLL estimado '+money(tax)+'; meta mensal '+money(target)+'.',result);
+  node('h4','Comparativo de cenários — 12 meses',result);
+  const tiles=node('div','',result);tiles.className='grid';
+  projections.forEach((arr,i)=>{const tile=node('div','',tiles);tile.style.cssText='padding:12px;border:1px solid #b99a50;border-radius:8px';node('h4',names[i],tile);node('p','Receita bruta: '+money(sum(arr,'receita')),tile);node('p','Receita líquida: '+money(sum(arr,'net')),tile);node('p','Resultado líquido: '+money(sum(arr,'profit')),tile);node('p','Margem líquida: '+(sum(arr,'net')>0?pct(100*sum(arr,'profit')/sum(arr,'net')):'Não aplicável'),tile);node('p','Meses que atingem a meta: '+arr.filter(x=>x.receita>=target).length+'/12',tile);});
+  node('h4','Ponto de equilíbrio operacional estimado',result);
+  const contribution=1-(dr+cr)/100;
+  if(contribution>0){const be=Math.round(fixed/contribution);node('p',Number.isSafeInteger(be)?money(be)+' de receita bruta mensal. Margem de contribuição estimada: '+pct(contribution*100)+'. Não inclui outras receitas/despesas ou IRPJ/CSLL.':'Ponto de equilíbrio fora do limite seguro.',result);}
+  else node('p','Não há ponto de equilíbrio operacional calculável com margem de contribuição não positiva.',result);
+  node('h4','Projeção mensal — '+names[idx],result);
+  node('p','Realizado somente quando existe DRE publicada na competência, dentro do histórico consultado. Diferença = realizado menos projetado. Meses sem DRE não são considerados zero.',result);
+  for(let i=0;i<12;i++){
+   const month=rr8MonthOffset(base.competencia,i+1),x=chosen[i],actual=rows.find(z=>z.status==='publicado'&&z.competencia===month);
+   const card=node('div','',result);card.style.cssText='border:1px solid #b99a50;border-radius:8px;padding:10px;margin:10px 0;break-inside:avoid';
+   node('h5',month.slice(0,7),card).style.margin='0 0 8px';
+   node('p','Receita bruta: '+money(x.receita)+' | Receita líquida: '+money(x.net),card);
+   node('p','Deduções: '+money(x.deducoes)+' | Custos: '+money(x.custos)+' | Despesas operacionais: '+money(x.f),card);
+   node('p','Resultado operacional: '+money(x.oper)+' | Resultado líquido: '+money(x.profit),card);
+   node('p','Meta de receita: '+money(target)+' | '+(x.receita>=target?'Meta atingida na projeção':'Faltam '+money(target-x.receita)+' na projeção'),card);
+   if(actual){const av=rr8Values(actual);node('p','Realizado: receita '+money(av.r)+'; resultado líquido '+money(av.profit)+'. Desvios: receita '+money(av.r-x.receita)+'; resultado '+money(av.profit-x.profit)+'.',card);}
+   else node('p','Realizado indisponível nesta consulta.',card);
+  }
+  node('p','Simulações locais e não vinculantes; confirme premissas com o escritório antes de decidir. Utilize o botão de impressão do dashboard para gerar o relatório.',result);
+ }
+ select.addEventListener('change',defaults);reset.addEventListener('click',defaults);fields.forEach(el=>el.addEventListener('input',calculate));scenario.addEventListener('change',calculate);defaults();
+}
+
 function rr8PrintReport(){
  if(busy||$('rr8Print').hidden||!rr7Context(documentUserId,$('rr7Company').value,rr7Period(),generation))return;
  const w=window.open('','_blank');if(!w){$('rr8Status').textContent='Permita a abertura de janela para imprimir.';return;}w.opener=null;
- const doc=w.document;doc.title='Dashboard e Inteligência Financeira — RR Contabilidade';const h=doc.createElement('h1');h.textContent='RR Contabilidade Administrativa — Dashboard e Inteligência Financeira';
+ const doc=w.document;doc.title='Dashboard, Inteligência e Planejamento Financeiro — RR Contabilidade';const h=doc.createElement('h1');h.textContent='RR Contabilidade Administrativa — Dashboard, Inteligência e Planejamento Financeiro';
  const p=doc.createElement('p');p.textContent=$('rr7Company').selectedOptions[0].textContent+' | '+$('rr7Month').value+' | '+$('rr8Status').textContent;
  const style=doc.createElement('style');style.textContent='body{font:14px system-ui;color:#222;margin:24px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}h4,h5{break-after:avoid}.grid>div{break-inside:avoid}.rr9-no-print{display:none!important}@media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}';doc.head.append(style);
  doc.body.append(h,p,doc.importNode($('rr8Content'),true));w.print();
