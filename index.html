@@ -548,13 +548,14 @@ function rr10Render(rows,period,root){
  ['Pessimista','Realista','Otimista'].forEach((name,i)=>scenario.append(new Option(name,String(i))));scenario.value='1';
  const reset=node('button','Restaurar premissas da DRE',controls);reset.type='button';reset.className='secondary';
  const result=node('div','');const fields=[p,r,o,d,c,f,a,b,t,goal];
+ let rr11Snapshot=null;rr11Render(root,period,()=>rr11Snapshot);
  function defaults(){
   const base=eligible.find(x=>x.competencia===select.value),revenue=Number(base.receita);
   const values=[-2,0,2,100*Number(base.deducoes)/revenue,100*Number(base.custos)/revenue,Number(base.despesas),Number(base.outras_receitas),Number(base.outras_despesas),Number(base.irpj_csll),revenue];
   fields.forEach((el,i)=>el.value=values[i].toFixed(2));calculate();
  }
  function calculate(){
-  result.replaceChildren();
+  rr11Snapshot=null;result.replaceChildren();
   if(fields.some(el=>!el.checkValidity()||el.value==='')){node('p','Informe premissas válidas nos limites indicados.',result);return;}
   const [pg,rg,og,dr,cr,fx,ar,bd,tx,mg]=fields.map(el=>Number(el.value));
   if(pg>rg||rg>og){node('p','O crescimento pessimista deve ser menor ou igual ao realista, e o realista menor ou igual ao otimista.',result);return;}
@@ -565,6 +566,7 @@ function rr10Render(rows,period,root){
   try{projections=[pg,rg,og].map(g=>rr10Project(baseRevenue,g,dr,cr,fixed,otherR,otherD,tax,target));if(projections.some(arr=>['receita','net','custos','profit','oper','deducoes'].some(k=>!Number.isSafeInteger(arr.reduce((s,x)=>s+x[k],0)))))throw new Error('limite');}
   catch(e){node('p','Valores projetados fora do limite seguro. Reduza as premissas.',result);return;}
   const idx=Number(scenario.value),names=['Pessimista','Realista','Otimista'];
+  rr11Snapshot={competencia_base:base.competencia,cenario:names[idx],receita_base:baseRevenue,crescimento:[pg,rg,og][idx],deducoes:dr,custos:cr,despesas:fixed,outras_receitas:otherR,outras_despesas:otherD,irpj_csll:tax,meta:target};
   const chosen=projections[idx],sum=(arr,key)=>arr.reduce((s,x)=>s+x[key],0);
   node('p','Base '+base.competencia.slice(0,7)+' | Receita bruta '+money(baseRevenue)+' | Horizonte '+rr8MonthOffset(base.competencia,1).slice(0,7)+' a '+rr8MonthOffset(base.competencia,12).slice(0,7),result);
   node('p','Crescimento mensal: '+[pg,rg,og].map(pct).join(' / ')+' (pessimista / realista / otimista). Deduções '+pct(dr)+'; custos variáveis '+pct(cr)+'; despesas fixas '+money(fixed)+'; outras receitas '+money(otherR)+'; outras despesas '+money(otherD)+'; IRPJ/CSLL estimado '+money(tax)+'; meta mensal '+money(target)+'.',result);
@@ -591,6 +593,92 @@ function rr10Render(rows,period,root){
   node('p','Simulações locais e não vinculantes; confirme premissas com o escritório antes de decidir. Utilize o botão de impressão do dashboard para gerar o relatório.',result);
  }
  select.addEventListener('change',defaults);reset.addEventListener('click',defaults);fields.forEach(el=>el.addEventListener('input',calculate));scenario.addEventListener('change',calculate);defaults();
+}
+
+function rr11Render(root,period,getSnapshot){
+ const owner=documentUserId,company=$('rr7Company').value,current=generation;
+ const section=document.createElement('div');section.style.cssText='border-top:1px solid #b99a50;margin-top:22px;padding-top:12px';root.append(section);
+ const el=(tag,t,p=section)=>{const n=document.createElement(tag);n.textContent=t;p.append(n);return n;};
+ el('h3','Fase 11 — Gestão Orçamentária Inteligente').style.color='#d5b76b';
+ el('p','Orçamentos versionados por empresa. Compare as projeções salvas com DREs publicadas; meses sem DRE não são tratados como zero.');
+ const controls=el('div','');controls.className='rr9-no-print';
+ const msg=el('p','',controls);msg.setAttribute('role','status');
+ const canWrite=()=>!admin.hidden&&activeUserId===owner;
+ const valid=()=>section.isConnected&&rr7Context(owner,company,period,current);
+ const names=['Pessimista','Realista','Otimista'];
+ let working=false,records=[];
+ const buttons=[];
+ const btn=(title,handler)=>{const b=el('button',title,controls);b.type='button';b.className='secondary';b.addEventListener('click',handler);buttons.push(b);return b;};
+ const scope=el('select','',controls);scope.setAttribute('aria-label','Versão do orçamento');scope.style.width='100%';
+ const output=el('div','');
+ const cols='id,empresa_id,competencia_base,cenario,status,receita_base,crescimento,deducoes,custos,despesas,outras_receitas,outras_despesas,irpj_csll,meta,criado_em';
+ const money=rr7Money,percent=(a,b)=>b>0?(100*a/b).toFixed(2).replace('.',',')+'%':'Não aplicável';
+ const controlsBusy=v=>{working=v;buttons.forEach(b=>b.disabled=v);scope.disabled=v;};
+ async function run(task){
+  if(working||busy||!valid())return;controlsBusy(true);msg.textContent='Consultando orçamento…';
+  try{const {data:{user},error}=await client.auth.getUser();if(error||user?.id!==owner||!valid())throw new Error('auth');await task();}
+  catch(e){if(valid())msg.textContent=e.message==='auth'?'Sessão não autorizada. Entre novamente.':e.code==='42P01'||e.code==='PGRST205'?'A tabela da Fase 11 ainda não está disponível. Solicite ao escritório a configuração do Supabase.':'Não foi possível confirmar a operação. Atualize o histórico antes de repetir.';}
+  finally{if(valid())controlsBusy(false);}
+ }
+ async function list(){
+  output.replaceChildren();scope.replaceChildren(new Option('Selecione uma versão',''));
+  const {data,error}=await client.from('rr_orcamentos').select(cols).eq('empresa_id',company).order('criado_em',{ascending:false}).limit(100);
+  if(error)throw error;if(!valid())return;
+  if(!Array.isArray(data)||data.some(x=>x.empresa_id!==company))throw new Error('resultado');
+  records=data;
+  for(const x of data)scope.append(new Option(x.competencia_base.slice(0,7)+' | '+x.cenario+' | '+x.status+' | '+new Date(x.criado_em).toLocaleString('pt-BR'),x.id));
+  msg.textContent=data.length?data.length+' versão(ões), até 100 mais recentes.':'Nenhum orçamento disponível.';
+ }
+ async function save(status){
+  if(!canWrite())return;
+  const s=getSnapshot();if(!s){msg.textContent='Calcule uma projeção válida na Fase 10.';return;}
+  if(!window.confirm('Gravar nova versão '+status+' do cenário '+s.cenario+'?'))return;
+  await run(async()=>{await ensureClientAdmin(owner);if(!valid()||!canWrite())throw new Error('auth');
+   const {data,error}=await client.from('rr_orcamentos').insert({...s,empresa_id:company,status}).select(cols).single();
+   if(error)throw error;if(!valid())return;if(!data||data.empresa_id!==company)throw new Error('resultado');
+   try{await list();if(valid()){scope.value=data.id;msg.textContent='Orçamento gravado com sucesso. Versão '+status+'.';}}
+   catch(e){if(valid())msg.textContent='Gravação confirmada; atualize o histórico para consultar.';}
+  });
+ }
+ if(canWrite()){btn('Salvar orçamento como rascunho',()=>save('rascunho'));btn('Publicar orçamento para o cliente',()=>save('publicado'));}
+ btn('Atualizar histórico',()=>run(list));
+ async function compare(){
+  output.replaceChildren();const s=records.find(x=>x.id===scope.value);if(!s){msg.textContent='Selecione uma versão.';return;}
+  await run(async()=>{
+   const first=rr8MonthOffset(s.competencia_base,1),last=rr8MonthOffset(s.competencia_base,12);
+   const projected=rr10Project(...['receita_base','crescimento','deducoes','custos','despesas','outras_receitas','outras_despesas','irpj_csll','meta'].map(k=>Number(s[k])));
+   if(projected.some(x=>!Object.values(x).every(Number.isSafeInteger)))throw new Error('resultado');
+   const {data,error}=await client.from('rr_dre').select(rr7Cols).eq('empresa_id',company).eq('status','publicado').gte('competencia',first).lte('competencia',last).order('competencia');
+   if(error)throw error;if(!valid()||scope.value!==s.id)return;
+   if(!Array.isArray(data)||data.some(x=>x.empresa_id!==company||x.status!=='publicado'))throw new Error('resultado');
+   el('h4','Orçamento '+s.cenario+' — '+s.competencia_base.slice(0,7)+' — '+s.status,output);
+   el('p','Versão de '+new Date(s.criado_em).toLocaleString('pt-BR')+' | '+first.slice(0,7)+' a '+last.slice(0,7),output);
+   let pr=0,ar=0,pp=0,ap=0,goals=0,count=0,goalTotal=0;
+   const sumCost=x=>x.deducoes+x.custos+x.f+x.b+x.t;
+   const max=Math.max(1,...projected.map(x=>x.receita),...data.map(x=>rr7Cents(x.receita)));
+   function bar(parent,label,value,color){el('div',label+': '+money(value),parent);const b=el('div','',parent);b.style.cssText='height:9px;margin:4px 0 8px;border-radius:3px;background:'+color+';width:'+Math.min(100,100*Math.abs(value)/max)+'%';b.setAttribute('aria-hidden','true');}
+   const summary=el('div','',output);
+   for(let i=0;i<12;i++){
+    const month=rr8MonthOffset(s.competencia_base,i+1),x=projected[i],d=data.find(y=>y.competencia===month);
+    const card=el('div','',output);card.style.cssText='border:1px solid #b99a50;border-radius:8px;padding:10px;margin:10px 0;break-inside:avoid';
+    el('h5',month.slice(0,7),card);bar(card,'Receita orçada',x.receita,'#d5b76b');
+    el('p','Resultado líquido orçado: '+money(x.profit)+' | Meta: '+money(x.goal),card);
+    if(!d){el('p','Realizado indisponível.',card);continue;}
+    const v=rr8Values(d);count++;pr+=x.receita;ar+=v.r;pp+=x.profit;ap+=v.profit;goalTotal+=x.goal;if(v.r>=x.goal)goals++;
+    bar(card,'Receita realizada',v.r,'#7ec5a1');
+    el('p','Desvio de receita: '+money(v.r-x.receita)+' | Cumprimento da meta: '+percent(v.r,x.goal),card);
+    el('p','Resultado líquido realizado: '+money(v.profit)+' | Desvio: '+money(v.profit-x.profit)+' | Margem líquida realizada: '+percent(v.profit,v.net),card);
+    const lines=[['Deduções',rr7Cents(d.deducoes),x.deducoes],['Custos',rr7Cents(d.custos),x.custos],['Despesas operacionais',rr7Cents(d.despesas),x.f],['Outras despesas',rr7Cents(d.outras_despesas),x.b],['IRPJ/CSLL',rr7Cents(d.irpj_csll),x.t]];
+    const over=lines.filter(a=>a[1]>a[2]);el('p',over.length?'Atenção: '+over.map(a=>a[0]+' acima do orçamento em '+money(a[1]-a[2])).join('; '):'Nenhuma categoria de despesa acima do orçamento.',card);
+    el('p','Desvio total de deduções, custos e despesas: '+money(v.expenses-sumCost(x)),card);
+   }
+   el('h4','Acompanhamento acumulado',summary);el('p',count+'/12 competências com DRE publicada.',summary);
+   el('p','Receita orçada em 12 meses: '+money(projected.reduce((a,x)=>a+x.receita,0))+' | Resultado líquido orçado: '+money(projected.reduce((a,x)=>a+x.profit,0)),summary);
+   if(count){el('p','Receita realizada '+money(ar)+' vs. orçada '+money(pr)+' | Desvio '+money(ar-pr)+' | Cumprimento da meta acumulada '+percent(ar,goalTotal),summary);el('p','Resultado realizado '+money(ap)+' vs. orçado '+money(pp)+' | Desvio '+money(ap-pp)+' | Metas atingidas '+goals+'/'+count,summary);}
+   msg.textContent='Comparativo atualizado.';
+  });
+ }
+ btn('Comparar orçamento e realizado',compare);scope.addEventListener('change',()=>output.replaceChildren());
 }
 
 function rr8PrintReport(){
