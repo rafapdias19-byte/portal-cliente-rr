@@ -429,7 +429,7 @@ function rr8MonthOffset(period,offset){
 function rr8Render(rows,period){
  rr8Clear();
  const valid=rows.filter(d=>d.competencia>=rr8MonthOffset(period,-11)&&d.competencia<=period);
- if(!valid.length){rr8Clear('Nenhuma DRE publicada nos últimos 12 meses.');return;}
+ if(!valid.length){rr8Clear('Nenhuma DRE publicada nos últimos 12 meses.');rr12Render(rows,period,$('rr8Content'));return;}
  const root=$('rr8Content');
  function node(tag,value,parent=root){const e=document.createElement(tag);e.textContent=value;parent.append(e);return e;}
  function metrics(title,v,parent=root){
@@ -458,6 +458,7 @@ function rr8Render(rows,period){
  }
  rr9Render(rows,period,root);
  rr10Render(rows,period,root);
+ rr12Render(rows,period,root);
  $('rr8Print').hidden=false;
 }
 
@@ -679,6 +680,112 @@ function rr11Render(root,period,getSnapshot){
   });
  }
  btn('Comparar orçamento e realizado',compare);scope.addEventListener('change',()=>output.replaceChildren());
+}
+
+// Fase 12: simulação gerencial. Valores monetários em centavos.
+function rr12Tax(baseCBS,rateCBS,creditCBS,baseIBS,rateIBS,creditIBS,other){
+ const dc=Math.round(baseCBS*rateCBS/100),di=Math.round(baseIBS*rateIBS/100);
+ const pc=Math.max(0,dc-creditCBS),pi=Math.max(0,di-creditIBS);
+ return {dc,di,pc,pi,sc:Math.max(0,creditCBS-dc),si:Math.max(0,creditIBS-di),total:other+pc+pi};
+}
+function rr12Render(rows,period,root){
+ const owner=documentUserId,company=$('rr7Company').value,current=generation;
+ const section=document.createElement('div');section.style.cssText='border-top:1px solid #b99a50;margin-top:22px;padding-top:12px';root.append(section);
+ const node=(tag,t,p=section)=>{const n=document.createElement(tag);n.textContent=t;p.append(n);return n;};
+ const money=rr7Money;
+ node('h3','Fase 12 — Planejamento Tributário 2027').style.color='#d5b76b';
+ node('p','Estudo gerencial de quatro modelos. Informe premissas mensais verificadas pelo escritório. Não apura automaticamente o DAS, IRPJ, CSLL, ICMS/ISS nem a elegibilidade dos créditos; não transmite opção de regime.');
+ node('p','Base legal atualizada em 18/12/2026: CBS de referência 10,5%; alíquota-padrão de 2027 de 10,4% e IBS de 0,1%. PIS/Cofins extintos em 2027; ICMS/ISS permanecem na transição. Existem reduções, alíquota zero e regimes específicos.');
+ node('p','Atenção: para opções já realizadas, o prazo de cancelamento do primeiro semestre termina em 20/12/2026. A janela ordinária para escolher o regime regular no segundo semestre é março de 2027; confirme elegibilidade e opção efetivamente registrada.');
+ const sources=node('p','Fontes oficiais: ');
+ for(const [label,url] of [['LC 214/2025','https://planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm'],['Resolução do Senado 61/2026','https://legis.senado.gov.br/norma/44612226/publicacao/44616287'],['Prazos de opção','https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/setembro/simples-nacional-2027-entenda-os-novos-prazos-e-faca-sua-escolha-com-consciencia-e-tranquilidade'],['Cancelamento','https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/dezembro/prazo-para-cancelamento-das-opcoes-pelo-simples-nacional-e-pelo-regime-regular-do-ibs-e-da-cbs-termina-em-20-de-dezembro/']]){const a=node('a',label+' · ',sources);a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.style.color='inherit';}
+ const controls=node('div','');controls.className='rr9-no-print';
+ const form=node('form','',controls);
+ function input(parent,label,value='',max=999999999999.99){const l=node('label',label,parent),i=node('input','',l);i.type='number';i.min='0';i.max=String(max);i.step='.01';i.value=value;i.required=true;i.style.width='100%';return i;}
+ function select(parent,label,opts){const l=node('label',label,parent),s=node('select','',l);s.style.width='100%';for(const [v,n] of opts)s.append(new Option(n,v));return s;}
+ const general=node('div','',form);general.className='grid';
+ const rev=input(general,'Faturamento bruto mensal projetado (R$)');
+ const prior=rows.filter(x=>x.status==='publicado'&&x.competencia<=period).sort((a,b)=>b.competencia.localeCompare(a.competencia))[0];
+ if(prior){const fill=node('button','Usar receita da DRE '+prior.competencia.slice(0,7),form);fill.type='button';fill.className='secondary';fill.addEventListener('click',()=>{rev.value=Number(prior.receita).toFixed(2);invalidate();});}
+ const rbt=input(general,'Receita bruta acumulada em 12 meses (RBT12, R$)');
+ const buy=input(general,'Compras mensais (R$; referência, não gera crédito automaticamente)');
+ const payroll=input(general,'Folha mensal (R$; referência, não calcula Fator R)');
+ const currentTax=input(general,'Tributos mensais atuais comparáveis (R$)');
+ const b2b=input(general,'Vendas para empresas B2B (%)','',100);
+ const regimeNames=['Simples Nacional tradicional','Simples Nacional híbrido','Lucro Presumido','Lucro Real'];
+ const entries=[];
+ regimeNames.forEach((name,index)=>{
+  const card=node('fieldset','',form);card.style.cssText='border:1px solid #b99a50;border-radius:8px;padding:10px;margin:12px 0;min-width:0';
+  node('legend',name,card);
+  const eligibility=select(card,'Elegibilidade e opção verificadas pelo escritório',[['pending','Pendente de validação'],['yes','Confirmada para o cenário'],['no','Não disponível']]);
+  const g=node('div','',card);g.className='grid';
+  const other=input(g,index===0?'DAS integral, incluindo CBS/IBS (R$)':index===1?'DAS residual, excluindo CBS/IBS (R$)':'IRPJ + CSLL mensais estimados (R$)');
+  const extra=input(g,'Demais tributos e encargos patronais fora do valor anterior (R$)');
+  let bc,rc,cc,bi,ri,ci;
+  if(index!==0){
+   bc=input(g,'Base mensal de débito CBS, sem o próprio tributo (R$)');
+   rc=input(g,'Alíquota efetiva CBS (%)','10.40',100);
+   cc=input(g,'Crédito CBS mensal efetivamente utilizável (R$)');
+   bi=input(g,'Base mensal de débito IBS (R$)');
+   ri=input(g,'Alíquota efetiva IBS (%)','0.10',100);
+   ci=input(g,'Crédito IBS mensal efetivamente utilizável (R$)');
+  }
+  entries.push({name,eligibility,other,extra,bc,rc,cc,bi,ri,ci});
+ });
+ const opts=[['','Não definido'],...regimeNames.map((n,i)=>[String(i),n])];
+ const s1=select(form,'Cenário desejado para janeiro–junho de 2027',opts),s2=select(form,'Cenário desejado para julho–dezembro de 2027',opts);
+ node('p','Mudanças entre os modelos de Simples e os regimes de IRPJ não são automaticamente permitidas no semestre. Valide as opções legais. Não duplique tributos incluídos no DAS. Créditos devem ser documentados, elegíveis e disponíveis; não compense CBS com IBS.',form);
+ const calc=node('button','Calcular planejamento tributário',form);calc.type='submit';
+ const print=node('button','Salvar relatório tributário em PDF',controls);print.type='button';print.className='secondary';print.disabled=true;
+ const result=node('div','');
+ function invalidate(){result.replaceChildren();print.disabled=true;}
+ form.addEventListener('input',invalidate);form.addEventListener('change',invalidate);
+ const val=i=>rr7Cents(i.value);
+ form.addEventListener('submit',ev=>{
+  ev.preventDefault();invalidate();if(!rr7Context(owner,company,period,current)||!form.reportValidity())return;
+  if(Number(rev.value)<=0){node('p','Informe faturamento superior a zero.',result);return;}
+  const revenue=val(rev),baseline=val(currentTax);
+  if(!Number.isSafeInteger(revenue)||revenue<=0)return;
+  const summaries=entries.map((x,i)=>{
+   const other=val(x.other)+val(x.extra);
+   const t=i===0?{dc:0,di:0,pc:0,pi:0,sc:0,si:0,total:other}:rr12Tax(val(x.bc),Number(x.rc.value),val(x.cc),val(x.bi),Number(x.ri.value),val(x.ci),other);
+   return {...t,name:x.name,elig:x.eligibility.value,other,amount:val(x.other),extra:val(x.extra),baseC:i?val(x.bc):0,baseI:i?val(x.bi):0,rateC:i?Number(x.rc.value):0,rateI:i?Number(x.ri.value):0,creditC:i?val(x.cc):0,creditI:i?val(x.ci):0};
+  });
+  if(summaries.some(x=>!Number.isSafeInteger(x.total*12))){node('p','Valores fora do limite seguro.',result);return;}
+  node('h4','Memória de cálculo — premissas informadas',result);
+  node('p','Receita mensal '+money(revenue)+' | RBT12 '+money(val(rbt))+' | Compras '+money(val(buy))+' | Folha '+money(val(payroll))+' | B2B '+Number(b2b.value).toFixed(2)+'% | Tributos atuais '+money(baseline),result);
+  node('p','Projeção anual constante de 12 meses; não considera sazonalidade, compensação futura de saldos credores, datas de pagamento ou mudanças de faixa.',result);
+  const max=Math.max(1,...summaries.map(x=>x.total));
+  summaries.forEach((x,i)=>{
+   const card=node('div','',result);card.style.cssText='border:1px solid #b99a50;border-radius:8px;padding:10px;margin:10px 0;break-inside:avoid';
+   node('h4',x.name,card);
+   node('p','Situação: '+({yes:'Confirmada pelo usuário',no:'Não disponível',pending:'Pendente de validação'}[x.elig]),card);
+   node('p',(i===0?'DAS integral':i===1?'DAS residual':'IRPJ + CSLL')+': '+money(x.amount)+' | Demais tributos e encargos: '+money(x.extra),card);
+   if(i){node('p','CBS: base '+money(x.baseC)+' × '+x.rateC.toFixed(2)+'% = débito '+money(x.dc)+'; crédito '+money(x.creditC)+'; saldo a recolher '+money(x.pc)+'; excedente de crédito '+money(x.sc),card);
+    node('p','IBS: base '+money(x.baseI)+' × '+x.rateI.toFixed(2)+'% = débito '+money(x.di)+'; crédito '+money(x.creditI)+'; saldo a recolher '+money(x.pi)+'; excedente de crédito '+money(x.si),card);}
+   else node('p','CBS/IBS incluídos no DAS informado; créditos próprios não abatidos neste cenário.',card);
+   node('p','Total mensal: '+money(x.total)+' | Total anual: '+money(x.total*12)+' | Carga sobre receita: '+(100*x.total/revenue).toFixed(2).replace('.',',')+'%',card);
+   node('p','Diferença para a carga atual: '+money(x.total-baseline)+' por mês.',card);
+   const bar=node('div','',card);bar.setAttribute('aria-hidden','true');bar.style.cssText='height:10px;border-radius:4px;background:#d5b76b;width:'+100*x.total/max+'%';
+  });
+  const qualified=summaries.filter(x=>x.elig==='yes').sort((a,b)=>a.total-b.total);
+  if(qualified.length>=2)node('p','Menor carga entre os cenários marcados como confirmados: '+qualified[0].name+' — '+money(qualified[0].total)+' por mês. Não é recomendação definitiva; avalie créditos dos clientes, margem, obrigações e fluxo de caixa.',result);
+  else node('p','Não há dois cenários confirmados para comparação de elegibilidade.',result);
+  if(s1.value!==''&&s2.value!==''){
+   const a=summaries[Number(s1.value)],b=summaries[Number(s2.value)];
+   const changeAllowed=a===b||([0,1].includes(Number(s1.value))&&[0,1].includes(Number(s2.value)));
+   if(a.elig==='yes'&&b.elig==='yes'&&changeAllowed)node('p','Plano semestral ilustrativo: '+a.name+' no 1º semestre e '+b.name+' no 2º semestre. Total anual '+money(6*(a.total+b.total))+'; confirme a opção para cada semestre.',result);
+   else node('p','Plano semestral não calculado: confirme elegibilidade e não alterne regimes de IRPJ no meio do ano.',result);
+  }
+  node('p','Simulação local não vinculante, sem armazenamento permanente. Revisão pelo escritório necessária antes de qualquer decisão.',result);
+  print.disabled=false;
+ });
+ print.addEventListener('click',()=>{
+  if(print.disabled||!rr7Context(owner,company,period,current))return;
+  const w=window.open('','_blank');if(!w)return;w.opener=null;
+  const doc=w.document;doc.title='RR — Planejamento Tributário 2027';const h=doc.createElement('h1');h.textContent='RR Contabilidade Administrativa — Planejamento Tributário 2027';const p=doc.createElement('p');p.textContent=$('rr7Company').selectedOptions[0].textContent+' | Simulação gerencial';
+  const style=doc.createElement('style');style.textContent='body{font:14px system-ui;color:#222;margin:24px}h4{break-after:avoid}.rr9-no-print{display:none!important}';doc.head.append(style);doc.body.append(h,p,doc.importNode(result,true));w.print();
+ });
 }
 
 function rr8PrintReport(){
