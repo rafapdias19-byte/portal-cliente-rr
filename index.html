@@ -794,7 +794,55 @@ function rr12Render(rows,period,root){
  const calc=node('button','Calcular planejamento tributário',form);calc.type='submit';
  const print=node('button','Salvar relatório tributário em PDF',controls);print.type='button';print.className='secondary';print.disabled=true;
  const result=node('div','');
- function invalidate(){result.replaceChildren();print.disabled=true;}
+ let snapshot=null;
+ function invalidate(){snapshot=null;result.replaceChildren();print.disabled=true;}
+ const history=node('div','');
+ node('h4','Histórico de planejamento tributário',history);
+ const status=node('p','',history);status.setAttribute('role','status');
+ const historySelect=node('select','',history);historySelect.setAttribute('aria-label','Versão do planejamento');
+ historySelect.append(new Option('Atualize o histórico para consultar',''));
+ const saved=node('div','',history);let versions=[],working=false;
+ const valid=()=>section.isConnected&&rr7Context(owner,company,period,current);
+ const canWrite=()=>!admin.hidden&&activeUserId===owner;
+ const buttons=[];
+ const button=(title,fn)=>{const b=node('button',title,history);b.type='button';b.className='secondary';b.addEventListener('click',fn);buttons.push(b);return b;};
+ const cols='id,empresa_id,competencia_base,ano,status,versao_motor,premissas,resultados,criado_em';
+ async function execute(fn){
+  if(working||busy||!valid())return;working=true;buttons.forEach(b=>b.disabled=true);historySelect.disabled=true;
+  try{const {data:{user},error}=await client.auth.getUser();if(error||user?.id!==owner||!valid())throw Error('auth');await fn();}
+  catch(e){if(valid())status.textContent=e.message==='auth'?'Sessão não autorizada.':e.code==='42P01'||e.code==='PGRST205'?'Configure primeiro a tabela da Fase 12.1 no Supabase.':'Operação não confirmada. Atualize o histórico antes de repetir.';}
+  finally{working=false;if(valid()){buttons.forEach(b=>b.disabled=false);historySelect.disabled=false;}}
+ }
+ async function list(){
+  const {data,error}=await client.from('rr_planejamentos_tributarios').select(cols).eq('empresa_id',company).order('criado_em',{ascending:false}).limit(100);
+  if(error)throw error;if(!valid())return;
+  if(!Array.isArray(data)||data.some(x=>x.empresa_id!==company))throw Error('resultado');
+  versions=data;historySelect.replaceChildren(new Option('Selecione uma versão',''));saved.replaceChildren();
+  for(const x of data)historySelect.append(new Option(x.status+' | '+x.competencia_base.slice(0,7)+' | '+new Date(x.criado_em).toLocaleString('pt-BR'),x.id));
+  status.textContent=data.length+' versão(ões), até 100 mais recentes.';
+ }
+ function view(){
+  saved.replaceChildren();const x=versions.find(x=>x.id===historySelect.value);if(!x||!valid())return;
+  node('h4','Versão '+x.status+' — '+new Date(x.criado_em).toLocaleString('pt-BR'),saved);
+  node('p','Motor: '+x.versao_motor+' | Competência-base: '+x.competencia_base,saved);
+  const lines=x.resultados?.linhas;if(Array.isArray(lines))for(const line of lines)if(typeof line==='string')node('p',line,saved);
+ }
+ async function save(state){
+  if(!canWrite()||!valid())return;
+  const selected=versions.find(x=>x.id===historySelect.value);
+  const chosen=state==='publicado'?selected:snapshot;
+  if(!chosen||(state==='publicado'&&chosen.status!=='rascunho')){status.textContent=state==='publicado'?'Selecione um rascunho salvo e revise o conteúdo.':'Calcule primeiro uma simulação válida.';return;}
+  if(state==='publicado'&&!window.confirm('Confirma a revisão fiscal e a publicação desta versão para o cliente?'))return;
+  await execute(async()=>{
+   await ensureClientAdmin(owner);if(!valid()||!canWrite())throw Error('auth');
+   const {data,error}=await client.from('rr_planejamentos_tributarios').insert({empresa_id:company,competencia_base:state==='publicado'?chosen.competencia_base:period,ano:2027,status:state,versao_motor:chosen.versao_motor,premissas:chosen.premissas,resultados:chosen.resultados}).select(cols).single();
+   if(error)throw error;if(!valid())return;if(!data||data.empresa_id!==company)throw Error('resultado');
+   try{await list();if(valid()){historySelect.value=data.id;view();status.textContent='Versão '+state+' gravada.';}}
+   catch(e){if(valid())status.textContent='Gravação confirmada; atualize o histórico.';}
+  });
+ }
+ if(canWrite()){button('Salvar simulação como rascunho',()=>save('rascunho'));button('Aprovar e publicar rascunho',()=>save('publicado'));}
+ button('Atualizar histórico',()=>execute(list));historySelect.addEventListener('change',view);
  form.addEventListener('input',invalidate);form.addEventListener('change',invalidate);
  const val=i=>rr7Cents(i.value);
  form.addEventListener('submit',ev=>{
@@ -864,14 +912,15 @@ function rr12Render(rows,period,root){
    if(a.elig==='yes'&&b.elig==='yes'&&changeAllowed)node('p','Plano semestral ilustrativo: '+a.name+' no 1º semestre e '+b.name+' no 2º semestre. Total anual '+money(6*(a.total+b.total))+'; confirme a opção para cada semestre.',result);
    else node('p','Plano semestral não calculado: confirme elegibilidade e não alterne regimes de IRPJ no meio do ano.',result);
   }
-  node('p','Simulação local não vinculante, sem armazenamento permanente. Revisão pelo escritório necessária antes de qualquer decisão.',result);
+  node('p','Simulação não vinculante. A gravação de rascunho e a publicação após revisão são realizadas pelo escritório.',result);
+  snapshot={versao_motor:'rr12-2026-12-18',premissas:{modo:mode.value,receita:revenue,rbt12:val(rbt),compras:val(buy),folha:val(payroll),b2b:Number(b2b.value),tributos_atuais:baseline,semestre1:s1.value,semestre2:s2.value,campos:Array.from(form.querySelectorAll('input,select')).map(x=>({rotulo:x.closest('label')?.textContent||'',valor:x.value}))},resultados:{resumos:summaries,memoria:autoMemo,linhas:Array.from(result.querySelectorAll('h4,p')).map(x=>x.textContent)}};
   print.disabled=false;
  });
  print.addEventListener('click',()=>{
   if(print.disabled||!rr7Context(owner,company,period,current))return;
   const w=window.open('','_blank');if(!w)return;w.opener=null;
   const doc=w.document;doc.title='RR — Planejamento Tributário 2027';const h=doc.createElement('h1');h.textContent='RR Contabilidade Administrativa — Planejamento Tributário 2027';const p=doc.createElement('p');p.textContent=$('rr7Company').selectedOptions[0].textContent+' | Simulação gerencial';
-  const style=doc.createElement('style');style.textContent='body{font:14px system-ui;color:#222;margin:24px}h4{break-after:avoid}.rr9-no-print{display:none!important}';doc.head.append(style);doc.body.append(h,p,doc.importNode(result,true));w.print();
+  const style=doc.createElement('style');style.textContent='body{font:14px system-ui;color:#222;margin:24px}h1{background:#171717;color:#d5b76b;padding:18px;border-bottom:3px solid #b99a50}h4{break-after:avoid;color:#806421}.rr9-no-print{display:none!important}';doc.head.append(style);doc.body.append(h,p,doc.importNode(result,true));w.print();
  });
 }
 
