@@ -463,6 +463,8 @@ function rr8Render(rows,period){
 }
 
 function rr9Render(rows,period,root){
+ const owner=documentUserId,company=$('rr7Company').value,renderGeneration=generation;
+ const canEdit=()=>!!owner&&!admin.hidden&&activeUserId===owner&&rr7Context(owner,company,period,renderGeneration);
  const section=document.createElement('div');section.style.cssText='border-top:1px solid #b99a50;margin-top:22px;padding-top:12px';root.append(section);
  function node(tag,value,parent=section){const e=document.createElement(tag);e.textContent=value;parent.append(e);return e;}
  const pct=n=>Number.isFinite(n)?n.toFixed(2).replace('.',',')+'%':'Não aplicável';
@@ -499,6 +501,11 @@ function rr9Render(rows,period,root){
   node('p','Resultado líquido '+year+': '+rr7Money(a.profit)+' | '+prevYear+': '+rr7Money(b.profit)+' | Variação de margem: '+pp(margin(a),margin(b))+'.');
  }else node('p','Sem competências equivalentes publicadas nos dois anos.');
  node('h4','Simulação de ponto de equilíbrio operacional');
+ if(!canEdit()){
+  node('p','Consulta somente leitura. Os indicadores acima são calculados a partir das DREs publicadas. A simulação de ponto de equilíbrio é exclusiva do administrador; solicite o estudo ao escritório.');
+  node('p','Rentabilidade sobre patrimônio ou ativos não calculada: exige dados patrimoniais além da DRE.');
+  return;
+ }
  node('p','A DRE não separa gastos fixos e variáveis. Informe premissas mensais em reais e percentual; o resultado é uma simulação, não uma apuração contábil.');
  const form=node('div','');form.className='rr9-no-print grid';
  function field(label,min,max,step){const l=node('label',label,form),i=document.createElement('input');i.type='number';i.min=String(min);i.max=String(max);i.step=String(step);i.style.width='100%';l.append(i);return i;}
@@ -506,6 +513,7 @@ function rr9Render(rows,period,root){
  const rate=field('Gastos variáveis sobre faturamento (%)',0,100,0.01);
  const output=node('p','Simulação não calculada.');output.setAttribute('role','status');
  function calculate(){
+  if(!canEdit()||!section.isConnected)return;
   if(fixed.value===''||rate.value===''||!fixed.checkValidity()||!rate.checkValidity()||Number(rate.value)>=100){output.textContent='Simulação não calculada. Informe gastos fixos válidos e percentual variável inferior a 100%.';return;}
   const f=Number(fixed.value),r=Number(rate.value),be=f/(1-r/100);
   if(!Number.isFinite(be)){output.textContent='Premissas inválidas.';return;}
@@ -528,14 +536,18 @@ function rr10Project(base,g,d,c,f,a,b,t,goal){
 }
 
 function rr10Render(rows,period,root){
+ const owner=documentUserId,company=$('rr7Company').value,renderGeneration=generation;
+ const canEdit=()=>!!owner&&!admin.hidden&&activeUserId===owner&&rr7Context(owner,company,period,renderGeneration);
+ const editing=canEdit();
  const section=document.createElement('div');section.style.cssText='border-top:1px solid #b99a50;margin-top:22px;padding-top:12px';root.append(section);
  function node(tag,value,parent=section){const e=document.createElement(tag);e.textContent=value;parent.append(e);return e;}
  const money=rr7Money,pct=n=>n.toFixed(2).replace('.',',')+'%';
  node('h3','Fase 10 — Planejamento Financeiro e Projeções').style.color='#d5b76b';
- node('p','Simulação de DRE para os 12 meses seguintes à competência-base. Não é previsão de caixa, orçamento aprovado ou cálculo tributário. As premissas são editáveis e não são gravadas.');
+ node('p',editing?'Simulação de DRE para os 12 meses seguintes à competência-base. Não é previsão de caixa, orçamento aprovado ou cálculo tributário. As premissas são editáveis pelo administrador e não são gravadas.':'Consulta somente leitura: projeção automática de referência para os 12 meses seguintes à última DRE elegível. As premissas não podem ser editadas pelo cliente. Esta projeção não é orçamento aprovado; consulte as versões publicadas na Fase 11.');
  const eligible=rows.filter(d=>d.status==='publicado'&&d.competencia<=period&&rr7Cents(d.receita)>0&&rr7Fields.every(([k])=>d[k]!==null&&Number.isFinite(Number(d[k]))&&Number(d[k])>=0)).sort((a,b)=>b.competencia.localeCompare(a.competencia));
  if(!eligible.length){node('p','É necessária uma DRE publicada com receita bruta positiva e valores válidos.');return;}
- const controls=node('div','');controls.className='rr9-no-print';
+ // Para o cliente, os controles de premissas nunca são anexados ao DOM.
+ const controls=editing?node('div',''):document.createElement('div');controls.className='rr9-no-print';
  const label=node('label','Competência-base publicada',controls);
  const select=node('select','',label);select.style.width='100%';
  for(const d of eligible)select.append(new Option(d.competencia.slice(0,7),d.competencia));
@@ -545,7 +557,7 @@ function rr10Render(rows,period,root){
  const d=field('Deduções sobre receita bruta (%)',0,100,.01),c=field('Custos variáveis sobre receita bruta (%)',0,100,.01);
  const f=field('Despesas operacionais fixas mensais (R$)',0,999999999999.99,.01),a=field('Outras receitas mensais (R$)',0,999999999999.99,.01),b=field('Outras despesas mensais (R$)',0,999999999999.99,.01),t=field('IRPJ/CSLL mensal estimado (R$)',0,999999999999.99,.01),goal=field('Meta mensal de receita bruta (R$)',0,999999999999.99,.01);
  node('p','Premissas iniciais: deduções e custos proporcionais à receita bruta; despesas operacionais, outras receitas/despesas e IRPJ/CSLL constantes. Confirme a classificação fixa/variável e ajuste o tributo conforme o regime; o crescimento é composto mensalmente.',controls);
- const scenarioLabel=node('label','Cenário para detalhamento',controls),scenario=node('select','',scenarioLabel);scenario.style.width='100%';
+ const scenarioLabel=node('label','Cenário para detalhamento (consulta)',editing?controls:section),scenario=node('select','',scenarioLabel);scenarioLabel.className='rr9-no-print';scenario.style.width='100%';
  ['Pessimista','Realista','Otimista'].forEach((name,i)=>scenario.append(new Option(name,String(i))));scenario.value='1';
  const reset=node('button','Restaurar premissas da DRE',controls);reset.type='button';reset.className='secondary';
  const result=node('div','');const fields=[p,r,o,d,c,f,a,b,t,goal];
@@ -556,6 +568,7 @@ function rr10Render(rows,period,root){
   fields.forEach((el,i)=>el.value=values[i].toFixed(2));calculate();
  }
  function calculate(){
+  if(!section.isConnected||!rr7Context(owner,company,period,renderGeneration)||(editing&&!canEdit()))return;
   rr11Snapshot=null;result.replaceChildren();
   if(fields.some(el=>!el.checkValidity()||el.value==='')){node('p','Informe premissas válidas nos limites indicados.',result);return;}
   const [pg,rg,og,dr,cr,fx,ar,bd,tx,mg]=fields.map(el=>Number(el.value));
@@ -591,9 +604,14 @@ function rr10Render(rows,period,root){
    if(actual){const av=rr8Values(actual);node('p','Realizado: receita '+money(av.r)+'; resultado líquido '+money(av.profit)+'. Desvios: receita '+money(av.r-x.receita)+'; resultado '+money(av.profit-x.profit)+'.',card);}
    else node('p','Realizado indisponível nesta consulta.',card);
   }
-  node('p','Simulações locais e não vinculantes; confirme premissas com o escritório antes de decidir. Utilize o botão de impressão do dashboard para gerar o relatório.',result);
+  node('p',editing?'Simulações locais e não vinculantes; confirme premissas com o escritório antes de decidir. Utilize o botão de impressão do dashboard para gerar o relatório.':'Projeção automática de referência, não vinculante. Para um planejamento aprovado, consulte o orçamento publicado pelo escritório na Fase 11. Utilize o botão de impressão do dashboard para gerar o relatório.',result);
  }
- select.addEventListener('change',defaults);reset.addEventListener('click',defaults);fields.forEach(el=>el.addEventListener('input',calculate));scenario.addEventListener('change',calculate);defaults();
+ if(editing){
+  const edit=()=>{if(canEdit()&&section.isConnected)defaults();};
+  select.addEventListener('change',edit);reset.addEventListener('click',edit);
+  fields.forEach(el=>el.addEventListener('input',()=>{if(canEdit())calculate();}));
+ }
+ scenario.addEventListener('change',calculate);defaults();
 }
 
 function rr11Render(root,period,getSnapshot){
