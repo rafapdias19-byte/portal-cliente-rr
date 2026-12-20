@@ -49,19 +49,19 @@ html,body{width:100%;min-width:0}header,main,section,form{min-width:0;max-width:
 </section><div id="customerDocuments"><h3>Meus documentos publicados</h3><p id="publishedStatus" role="status"></p><ul id="publishedDocs"></ul><button id="reloadPublished" type="button" class="secondary">Atualizar documentos</button></div><div id="customerAgenda"><h3>Vencimentos dos documentos publicados</h3><p class="muted">Datas dos documentos publicados pelo escritório. Avisos no portal para vencimentos próximos (até 5 dias). Esta agenda não comprova pagamento; consulte as obrigações abaixo para acompanhar a conferência.</p><p id="agendaStatus" role="status" aria-live="polite"></p><ul id="agendaList"></ul><button id="reloadAgenda" type="button" class="secondary">Atualizar agenda</button></div><div id="customerObligations"><h3>Minhas obrigações — Fase 5</h3>
 <label for="myObligationCompany">Empresa</label><select id="myObligationCompany"><option value="">Selecione uma empresa</option></select>
 <div id="myObligationSummary" class="grid"></div><p id="myObligationStatus" role="status" aria-live="polite"></p>
-<h4>Agenda de vencimentos e histórico</h4><ul id="myObligationList"></ul><button id="reloadMyObligations" class="secondary" type="button">Atualizar obrigações</button></div><p class="notice">Ambiente de validação. Não envie documentos fiscais ou dados de clientes reais.</p></section>
+<h4>Agenda de vencimentos e histórico</h4><ul id="myObligationList"></ul><button id="reloadMyObligations" class="secondary" type="button">Atualizar obrigações</button></div><p class="notice">Portal de atendimento da RR Contabilidade Administrativa. Proteja suas credenciais e consulte apenas informações das empresas às quais possui acesso autorizado.</p></section>
 <section id="mfa" hidden><h2>Segurança administrativa</h2><p>Para acessar o painel, valide um segundo fator com um aplicativo autenticador.</p><button id="enroll" type="button" hidden>Configurar autenticador</button><div id="setup" hidden><p>No Google Authenticator ou outro aplicativo TOTP, adicione uma conta por QR Code ou chave de configuração. Não compartilhe esta chave.</p><img id="qr" class="qr" alt="QR Code de configuração do autenticador" hidden><p>Chave manual: <code id="secret"></code></p></div><form id="verify" hidden><label id="factorLabel" hidden>Dispositivo<select id="factor"></select></label><label for="code">Código de 6 dígitos</label><input id="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"><button id="verifyButton" type="submit">Validar código</button></form><p id="mfaStatus" role="status" aria-live="polite"></p></section>
 <section id="admin" hidden><h2>Painel administrativo RR</h2><p>Segundo fator validado e autorização administrativa confirmada pelo banco.</p><h3>Empresas autorizadas</h3><p id="adminStatus" role="status"></p><ul id="companyList"></ul>
 <button id="newCompany" type="button" aria-controls="companyForm" aria-expanded="false">Cadastrar empresa</button>
 <form id="companyForm" hidden autocomplete="off">
-<h3>Novo cadastro de empresa</h3><p class="muted">Use somente dados fictícios nesta fase de testes.</p>
-<label for="companyName">Razão social</label><input id="companyName" required maxlength="200" placeholder="RR TESTE PORTAL">
-<label for="companyCnpj">CNPJ (opcional durante os testes)</label><input id="companyCnpj" inputmode="numeric" maxlength="18" placeholder="14 dígitos" aria-describedby="cnpjHint"><p id="cnpjHint" class="muted">A função atual aceita somente CNPJ numérico com 14 dígitos. Deixe vazio no teste inicial.</p>
+<h3>Novo cadastro de empresa</h3><p class="muted">Confira os dados cadastrais da empresa antes de salvar.</p>
+<label for="companyName">Razão social</label><input id="companyName" required maxlength="200" placeholder="Razão social da empresa">
+<label for="companyCnpj">CNPJ (opcional)</label><input id="companyCnpj" inputmode="numeric" maxlength="18" placeholder="14 dígitos" aria-describedby="cnpjHint"><p id="cnpjHint" class="muted">Informe o CNPJ numérico com 14 dígitos, quando disponível.</p>
 <div class="actions"><button id="saveCompany" type="submit">Salvar empresa</button><button id="cancelCompany" class="secondary" type="button">Cancelar</button></div>
 </form><p id="companyStatus" class="notice" role="status" aria-live="polite"></p>
 <div id="clientPanel" style="border:1px solid #e7e0d3;border-radius:10px;padding:16px;margin:16px 0">
 <h3 style="margin-top:0">Clientes vinculados — Fase 3</h3>
-<p class="muted">Use somente contas e empresas de teste. O cliente precisa ter entrado no portal com sua conta Google antes da vinculação.</p>
+<p class="muted">Vincule somente clientes autorizados à empresa correspondente. O cliente precisa ter entrado no portal com sua conta Google antes da vinculação.</p>
 <label for="clientCompany">Selecione a empresa</label>
 <select id="clientCompany" style="width:100%"><option value="">Selecione uma empresa</option></select>
 <form id="linkClientForm" autocomplete="off">
@@ -74,9 +74,9 @@ html,body{width:100%;min-width:0}header,main,section,form{min-width:0;max-width:
 <ul id="clientList"></ul>
 <button id="reloadClients" class="secondary" type="button" disabled>Atualizar lista</button>
 </div>
-<div id="documentPanel"><h3>Central de documentos — Fase 4</h3><p class="notice">Somente PDFs fictícios, até 10 MB, para validação. Confira a empresa antes de publicar.</p><label for="docCompany">Empresa</label><select id="docCompany"><option value="">Selecione uma empresa</option></select>
-<form id="documentForm" autocomplete="off"><label for="docTitle">Título</label><input id="docTitle" required maxlength="200"><label for="docCategory">Categoria</label><select id="docCategory" required><option value="Fiscal">Fiscal</option><option value="Tributario">Tributário</option><option value="Contabil">Contábil</option><option value="Trabalhista">Trabalhista</option><option value="Societario">Societário</option><option value="Outros">Outros</option></select><label for="docPeriod">Competência (mês)</label><input id="docPeriod" type="month"><label for="docDue">Vencimento (opcional)</label><input id="docDue" type="date"><label for="docFile">PDF fictício</label><input id="docFile" type="file" accept=".pdf,application/pdf" required><button id="saveDoc" type="submit">Enviar como rascunho</button></form><p id="docStatus" role="status" aria-live="polite"></p><ul id="docList"></ul><button id="reloadDocs" type="button" class="secondary">Atualizar lista</button></div>
-<div id="obligationPanel"><h3>Obrigações e vencimentos — Fase 5</h3><p class="notice">Use apenas obrigações fictícias. Revise os dados e a empresa antes de cadastrar. Confirme pagamentos somente após conferência.</p>
+<div id="documentPanel"><h3>Central de documentos — Fase 4</h3><p class="notice">Envie documentos em PDF de até 10 MB. Confira a empresa e o conteúdo antes de publicar.</p><label for="docCompany">Empresa</label><select id="docCompany"><option value="">Selecione uma empresa</option></select>
+<form id="documentForm" autocomplete="off"><label for="docTitle">Título</label><input id="docTitle" required maxlength="200"><label for="docCategory">Categoria</label><select id="docCategory" required><option value="Fiscal">Fiscal</option><option value="Tributario">Tributário</option><option value="Contabil">Contábil</option><option value="Trabalhista">Trabalhista</option><option value="Societario">Societário</option><option value="Outros">Outros</option></select><label for="docPeriod">Competência (mês)</label><input id="docPeriod" type="month"><label for="docDue">Vencimento (opcional)</label><input id="docDue" type="date"><label for="docFile">Arquivo PDF</label><input id="docFile" type="file" accept=".pdf,application/pdf" required><button id="saveDoc" type="submit">Enviar como rascunho</button></form><p id="docStatus" role="status" aria-live="polite"></p><ul id="docList"></ul><button id="reloadDocs" type="button" class="secondary">Atualizar lista</button></div>
+<div id="obligationPanel"><h3>Obrigações e vencimentos — Fase 5</h3><p class="notice">Cadastre as obrigações fiscais, tributárias e trabalhistas da empresa. Revise os dados e a empresa antes de cadastrar. Confirme pagamentos somente após conferência.</p>
 <label for="obligationCompany">Empresa</label><select id="obligationCompany"><option value="">Selecione uma empresa</option></select>
 <form id="obligationForm" autocomplete="off">
 <label for="obligationTitle">Título</label><input id="obligationTitle" required maxlength="200">
@@ -86,7 +86,7 @@ html,body{width:100%;min-width:0}header,main,section,form{min-width:0;max-width:
 <label for="obligationAmount">Valor (R$, opcional)</label><input id="obligationAmount" type="number" min="0" max="9999999999999.99" step="0.01" inputmode="decimal">
 <button id="saveObligation" type="submit">Cadastrar obrigação</button></form>
 <div id="obligationSummary" class="grid"></div><p id="obligationStatus" role="status" aria-live="polite"></p><h4>Agenda e conferência de pagamentos</h4><ul id="obligationList"></ul><button id="reloadObligations" class="secondary" type="button">Atualizar obrigações</button></div>
-<div class="grid"><div class="tile"><b>Empresas</b>Cadastro e consulta de teste</div><div class="tile"><b>Clientes</b>Vinculação e consulta de teste</div><div class="tile"><b>Documentos</b>Central em validação</div><div class="tile"><b>Obrigações e vencimentos</b>Em validação</div><div class="tile"><b>Notificações</b>Central em validação</div><div class="tile"><b>DRE e indicadores</b>Planejada</div></div><p class="muted">Edição e exclusão de empresas ainda não estão disponíveis. Envio somente de arquivos fictícios.</p></section>
+<div class="grid"><div class="tile"><b>Empresas</b>Cadastro e consulta</div><div class="tile"><b>Clientes</b>Vinculação e consulta</div><div class="tile"><b>Documentos</b>Central de documentos</div><div class="tile"><b>Obrigações e vencimentos</b>Agenda e acompanhamento</div><div class="tile"><b>Notificações</b>Central de notificações</div><div class="tile"><b>DRE e indicadores</b>Consulta gerencial</div></div><p class="muted">Edição e exclusão de empresas ainda não estão disponíveis. Confira a empresa e os arquivos antes de publicar documentos.</p></section>
 </main><footer>RR Contabilidade Administrativa · Preparando sua empresa para o futuro!</footer>
 <script type="module">
 const $=id=>document.getElementById(id);
@@ -198,7 +198,7 @@ async function documentAction(action,d){
  const owner=activeUserId,company=$('docCompany').value;if(!docContext(owner,company))return;
  if(action==='publish'&&(!d||d.empresa_id!==company||d.status!=='rascunho'||!window.confirm('Publicar o documento '+d.titulo+' para '+(companyNames.get(company)||'a empresa selecionada')+'?')))return;
  const title=$('docTitle').value.trim(),category=$('docCategory').value,period=$('docPeriod').value,due=$('docDue').value,file=$('docFile').files[0];
- if(action==='upload'&&(!title||title.length>200||!file||!/\.pdf$/i.test(file.name)||file.size<5||file.size>10485760)){$('docStatus').textContent='Informe um título e um PDF fictício de até 10 MB.';return;}
+ if(action==='upload'&&(!title||title.length>200||!file||!/\.pdf$/i.test(file.name)||file.size<5||file.size>10485760)){$('docStatus').textContent='Informe um título e um Arquivo PDF de até 10 MB.';return;}
  setBusy(true);let uploadedPath=null,attemptedPath=null,completed=false,refresh=false;
  $('docStatus').textContent='Processando…';
  try{
@@ -220,7 +220,7 @@ async function documentAction(action,d){
  }catch(e){
   if(e.message==='auth'||e.code==='42501')refresh=true;
   $('docList').replaceChildren();
-  $('docStatus').textContent=completed?'Operação confirmada, mas a lista não pôde ser atualizada.':attemptedPath?(uploadedPath?'Arquivo enviado; cadastro não confirmado. ':'Envio não confirmado. ')+'Não reenvie antes de conferir. Caminho de teste: '+attemptedPath:e.message==='pdf'?'O arquivo não possui cabeçalho PDF.':refresh?'Acesso não confirmado. Valide o segundo fator.':'Operação não confirmada. Atualize a lista antes de repetir.';
+  $('docStatus').textContent=completed?'Operação confirmada, mas a lista não pôde ser atualizada.':attemptedPath?(uploadedPath?'Arquivo enviado; cadastro não confirmado. ':'Envio não confirmado. ')+'Não reenvie antes de conferir. Caminho do arquivo: '+attemptedPath:e.message==='pdf'?'O arquivo não possui cabeçalho PDF.':refresh?'Acesso não confirmado. Valide o segundo fator.':'Operação não confirmada. Atualize a lista antes de repetir.';
  }finally{finish(refresh);}
 }
 const rr5Money=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
@@ -1156,7 +1156,7 @@ async function init(){try{const {createClient}=await import('https://cdn.jsdeliv
   ev.preventDefault();if(busy||admin.hidden||!activeUserId||$('companyForm').hidden)return;
   const owner=activeUserId,nome=$('companyName').value.trim(),raw=$('companyCnpj').value.trim(),cnpj=raw.replace(/[.\s/\-]/g,'');
   if(!nome||nome.length>200){$('companyStatus').textContent='Informe a razão social (até 200 caracteres).';return;}
-  if(raw&&!/^\d{14}$/.test(cnpj)){$('companyStatus').textContent='Informe 14 dígitos numéricos ou deixe o CNPJ vazio no teste.';return;}
+  if(raw&&!/^\d{14}$/.test(cnpj)){$('companyStatus').textContent='Informe 14 dígitos numéricos ou deixe o CNPJ vazio.';return;}
   savedForUser=null;setBusy(true);let saved=false,refresh=false;
   $('companyStatus').textContent='Salvando empresa…';
   try{
