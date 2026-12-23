@@ -13,3 +13,29 @@ self.addEventListener("fetch", event => {
     {status:503,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'","Referrer-Policy":"no-referrer"}}
   )));
 });
+
+/* Web Push: alerta neutro, sem informações fiscais ou identificação da empresa.
+   A assinatura e o envio dependem da integração autorizada com o servidor. */
+self.addEventListener("push", event => {
+  event.waitUntil(self.registration.showNotification("RR Contabilidade", {
+    body: "Você tem uma nova atualização no Portal RR. Abra o portal para consultar.",
+    icon: "/pwa/icon-192.png",
+    badge: "/pwa/icon-192.png",
+    tag: "rr-atualizacao",
+    renotify: false
+  }));
+});
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const target = new URL("/", self.location.origin).href;
+    const windows = await self.clients.matchAll({type: "window", includeUncontrolled: true});
+    for (const win of windows) {
+      if (new URL(win.url).origin === self.location.origin && new URL(win.url).pathname === "/" && !new URL(win.url).search && !new URL(win.url).hash) {
+        await win.focus();
+        return;
+      }
+    }
+    await self.clients.openWindow(target);
+  })());
+});
