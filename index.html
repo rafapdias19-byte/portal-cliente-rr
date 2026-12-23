@@ -24,7 +24,7 @@ html,body{width:100%;min-width:0}header,main,section,form{min-width:0;max-width:
 /* Área de trabalho administrativa por empresa */
 #companyList{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}#companyList button{width:100%;text-align:left;min-height:76px;overflow-wrap:anywhere;border:1px solid #b99a50}#companyList button span{display:block;color:#f0d28c;font-size:13px;margin-top:6px}
 #rrWorkspaceBar{margin:16px 0;padding:14px;border:1px solid #b99a50;border-radius:10px;background:#171717;color:#f0d28c}#rrWorkspaceBar h3{margin:12px 0 4px;overflow-wrap:anywhere}#rrWorkspaceBar .actions{margin-top:12px}#rrWorkspaceBar .actions button{background:#f5f3ef;color:#26231e;font-size:14px;flex:1 1 140px}
-#conta.rr-directory > :not(h2:first-child):not(#email):not(#sair):not(#rrWorkspaceBar){display:none!important}
+#conta.rr-directory > :where(:not(h2:first-child):not(#email):not(#sair):not(#rrWorkspaceBar)){display:none!important}
 #conta.rr-workspace #rrLinkedTitle,#conta.rr-workspace #empresasStatus,#conta.rr-workspace #myCompanies{display:none!important}
 #admin.rr-directory #rrInboxPanel,#admin.rr-directory #clientPanel,#admin.rr-directory #documentPanel,#admin.rr-directory #obligationPanel,#admin.rr-directory > .grid,#admin.rr-directory > p.muted{display:none!important}
 #admin.rr-workspace #rrCompanyDirectory,#admin.rr-workspace > .grid,#admin.rr-workspace > p.muted,#admin.rr-directory #rrCompanyFilterPanel,#admin.rr-workspace #rrCompanyFilterPanel{display:none!important}
