@@ -2,7 +2,7 @@
 begin;
 create table public.rr_mensagens_clientes (
  id uuid primary key default gen_random_uuid(),
- empresa_id text not null references public.rr_empresas(id),
+ empresa_id uuid not null references public.rr_empresas(id),
  remetente_id uuid not null default auth.uid(),
  remetente_email text default (auth.jwt()->>'email'),
  assunto text not null check (length(btrim(assunto)) between 1 and 150),
