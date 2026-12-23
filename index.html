@@ -30,6 +30,17 @@ html,body{width:100%;min-width:0}header,main,section,form{min-width:0;max-width:
 <body>
 <header><div><div class="brand">RR</div><small>CONTABILIDADE ADMINISTRATIVA</small><h1>Portal do Cliente</h1><div>Sua contabilidade, sempre por perto.</div></div></header>
 <main>
+<section id="rrInstallPanel" aria-labelledby="rrInstallTitle">
+<h2 id="rrInstallTitle">Instale o Portal RR no seu celular</h2>
+<p>Tenha sua contabilidade sempre por perto. Instalação gratuita, diretamente pelo navegador.</p>
+<button id="rrInstallButton" type="button" aria-controls="rrInstallHelp" aria-expanded="false">Instalar Portal RR</button>
+<div id="rrInstallHelp" hidden>
+<p><strong>Android:</strong> abra este portal no Chrome, toque nos três pontinhos e escolha “Instalar aplicativo” ou “Adicionar à tela inicial”, se disponível.</p>
+<p><strong>iPhone:</strong> abra no Safari, toque em Compartilhar e escolha “Adicionar à Tela de Início”.</p>
+<p>Se estiver no navegador do WhatsApp, abra o link no navegador do celular. O portal necessita de internet e sua conta autorizada.</p>
+</div>
+<p id="rrInstallStatus" class="muted" role="status" aria-live="polite"></p>
+</section>
 <p id="status" class="notice" role="status" aria-live="polite">Verificando sessão…</p>
 <section id="login" hidden><h2>Acesse sua conta</h2><p>Entre com a conta Google autorizada pelo escritório.</p><button id="entrar" type="button">Entrar com Google</button></section>
 <section id="conta" hidden><h2>Minha conta</h2><p id="email"></p><button id="sair" type="button">Sair</button><h2 style="margin-top:24px">Empresas vinculadas</h2><p id="empresasStatus" aria-live="polite"></p><ul id="myCompanies"></ul><div id="rr6Panel"><h3>🔔 Central de notificações — Fase 6</h3>
