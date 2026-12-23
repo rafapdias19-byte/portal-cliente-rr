@@ -158,7 +158,7 @@ function rrCompanyCard(c,list){
  b.type='button';name.textContent=c.nome;hint.textContent='Abrir empresa →';b.append(name,hint);b.addEventListener('click',()=>rrChooseCompany(c.id));li.append(b);list.append(li);
 }
 // Chave pública VAPID a configurar somente após validar o remetente.
-const rrPushPublicKey='';
+const rrPushPublicKey='BBGmnvXjeFzTufePYYtXCijjNGe_Nn83bYyNDXVH4VU2n6eTZDTImRhipU35Qutjt0alD4dzA_ZxBtoHSZFsDtc';
 let rrPushBusy=false;
 function rrPushSupported(){return window.isSecureContext&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;}
 function rrPushKey(value){const s=atob(value.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(value.length/4)*4,'='));return Uint8Array.from(s,x=>x.charCodeAt(0));}
