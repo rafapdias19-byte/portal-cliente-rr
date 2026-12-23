@@ -20,6 +20,7 @@ html,body{width:100%;min-width:0}header,main,section,form{min-width:0;max-width:
 #rr6Company{width:100%}#rr6List{list-style:none;padding:0}#rr6List li{border-top:1px solid #e7e0d3;padding:12px 0;overflow-wrap:anywhere}
 #rr6List li[data-unread="true"]{border-left:3px solid #ad8538;padding-left:10px;background:#fffaf0}#rr6List p{margin:6px 0}
 #rr6Count{display:inline-block;border-radius:20px;background:#24221d;color:#f0d28c;padding:4px 10px;font-size:14px}
+#rrCompanyFilterPanel,#rrMessagePanel,#rrInboxPanel{border:1px solid #d9c79f;border-radius:10px;padding:14px;margin:16px 0}#rrCompanyFilterPanel select,#rrMessagePanel select,#rrMessagePanel input,#rrMessagePanel textarea{width:100%;font:inherit}#rrMessagePanel textarea{min-height:110px;padding:10px;border:1px solid #b7ad98;border-radius:8px;resize:vertical}#rrInboxList,#rrMessageList{list-style:none;padding:0}#rrInboxList li,#rrMessageList li{border-top:1px solid #e7e0d3;padding:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#171717">
@@ -43,7 +44,7 @@ html,body{width:100%;min-width:0}header,main,section,form{min-width:0;max-width:
 </section>
 <p id="status" class="notice" role="status" aria-live="polite">Verificando sessão…</p>
 <section id="login" hidden><h2>Acesse sua conta</h2><p>Entre com a conta Google autorizada pelo escritório.</p><button id="entrar" type="button">Entrar com Google</button></section>
-<section id="conta" hidden><h2>Minha conta</h2><p id="email"></p><button id="sair" type="button">Sair</button><h2 style="margin-top:24px">Empresas vinculadas</h2><p id="empresasStatus" aria-live="polite"></p><ul id="myCompanies"></ul><div id="rr6Panel"><h3>🔔 Central de notificações — Fase 6</h3>
+<section id="conta" hidden><h2>Minha conta</h2><p id="email"></p><button id="sair" type="button">Sair</button><h2 style="margin-top:24px">Empresas vinculadas</h2><p id="empresasStatus" aria-live="polite"></p><ul id="myCompanies"></ul><div id="rrMessagePanel" hidden><h3>Fale com a RR Contabilidade</h3><form id="rrMessageForm"><label for="rrMessageCompany">Empresa</label><select id="rrMessageCompany" required></select><label for="rrMessageSubject">Assunto</label><input id="rrMessageSubject" required maxlength="150"><label for="rrMessageBody">Mensagem</label><textarea id="rrMessageBody" required maxlength="3000"></textarea><button id="rrMessageSend" type="submit">Enviar mensagem</button></form><p id="rrMessageStatus" role="status" aria-live="polite"></p><h4>Minhas mensagens enviadas</h4><ul id="rrMessageList"></ul><button type="button" id="rrMessageReload" class="secondary">Atualizar histórico</button></div><div id="rr6Panel"><h3>🔔 Central de notificações — Fase 6</h3>
 <p class="muted">Avisos no portal: vencimentos próximos, obrigações vencidas, documentos publicados e pagamentos conferidos. A leitura é individual.</p>
 <label for="rr6Company">Empresa</label><select id="rr6Company"><option value="">Selecione uma empresa</option></select>
 <p id="rr6Count" hidden aria-live="polite"></p><p id="rr6Status" role="status" aria-live="polite"></p>
@@ -67,7 +68,7 @@ html,body{width:100%;min-width:0}header,main,section,form{min-width:0;max-width:
 <div id="myObligationSummary" class="grid"></div><p id="myObligationStatus" role="status" aria-live="polite"></p>
 <h4>Agenda de vencimentos e histórico</h4><ul id="myObligationList"></ul><button id="reloadMyObligations" class="secondary" type="button">Atualizar obrigações</button></div><p class="notice">Portal de atendimento da RR Contabilidade Administrativa. Proteja suas credenciais e consulte apenas informações das empresas às quais possui acesso autorizado.</p></section>
 <section id="mfa" hidden><h2>Segurança administrativa</h2><p>Para acessar o painel, valide um segundo fator com um aplicativo autenticador.</p><button id="enroll" type="button" hidden>Configurar autenticador</button><div id="setup" hidden><p>No Google Authenticator ou outro aplicativo TOTP, adicione uma conta por QR Code ou chave de configuração. Não compartilhe esta chave.</p><img id="qr" class="qr" alt="QR Code de configuração do autenticador" hidden><p>Chave manual: <code id="secret"></code></p></div><form id="verify" hidden><label id="factorLabel" hidden>Dispositivo<select id="factor"></select></label><label for="code">Código de 6 dígitos</label><input id="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"><button id="verifyButton" type="submit">Validar código</button></form><p id="mfaStatus" role="status" aria-live="polite"></p></section>
-<section id="admin" hidden><h2>Painel administrativo RR</h2><p>Segundo fator validado e autorização administrativa confirmada pelo banco.</p><h3>Empresas autorizadas</h3><p id="adminStatus" role="status"></p><ul id="companyList"></ul>
+<section id="admin" hidden><h2>Painel administrativo RR</h2><p>Segundo fator validado e autorização administrativa confirmada pelo banco.</p><div id="rrCompanyFilterPanel"><label for="rrCompanyFilter"><strong>Filtrar painel por empresa</strong></label><select id="rrCompanyFilter"><option value="">Todas as empresas</option></select><p class="muted">A seleção delimita as consultas e os cadastros por empresa. Use os botões de atualização de cada módulo para consultar seus dados.</p></div><div id="rrInboxPanel"><h3>Mensagens recebidas de clientes</h3><p id="rrInboxStatus" role="status" aria-live="polite"></p><ul id="rrInboxList"></ul><button id="rrInboxReload" type="button" class="secondary">Atualizar mensagens</button></div><h3>Empresas autorizadas</h3><p id="adminStatus" role="status"></p><ul id="companyList"></ul>
 <button id="newCompany" type="button" aria-controls="companyForm" aria-expanded="false">Cadastrar empresa</button>
 <form id="companyForm" hidden autocomplete="off">
 <h3>Novo cadastro de empresa</h3><p class="muted">Confira os dados cadastrais da empresa antes de salvar.</p>
@@ -111,6 +112,70 @@ const status=$('status'),login=$('login'),conta=$('conta'),entrar=$('entrar'),sa
 const portal=location.origin+'/';
 let client, generation=0, busy=false, pendingRender=false, enrollmentId=null, activeUserId=null, savedForUser=null;
 let documentUserId=null, companyNames=new Map(), adminSessionKey=null;
+let rrFilterOwner=null,rrFilterValue='',rrMessageRole='',rrScope='';
+function rrScopeQuery(query){return rrScope?query.eq('empresa_id',rrScope):query;}
+function rrMessageReset(){
+ rrScope='';rrMessageRole='';$('rrMessagePanel').hidden=true;$('rrMessageForm').reset();
+ $('rrMessageCompany').replaceChildren(new Option('Selecione uma empresa',''));
+ for(const id of ['rrInboxList','rrMessageList'])$(id).replaceChildren();
+ for(const id of ['rrInboxStatus','rrMessageStatus'])$(id).textContent='';
+ $('rrCompanyFilter').replaceChildren(new Option('Todas as empresas',''));
+}
+function rrMessageControls(){for(const id of ['rrMessageSend','rrMessageReload','rrInboxReload','rrCompanyFilter','rrMessageCompany','rrMessageSubject','rrMessageBody'])$(id).disabled=busy;}
+async function rrMessageLoad(owner,current,role){
+ const adminMode=role==='admin',list=$(adminMode?'rrInboxList':'rrMessageList'),msg=$(adminMode?'rrInboxStatus':'rrMessageStatus');
+ const company=adminMode?rrScope:$('rrMessageCompany').value;
+ list.replaceChildren();
+ if(!adminMode&&!company){msg.textContent='Selecione a empresa.';return;}
+ msg.textContent='Consultando mensagens…';
+ try{
+  let q=client.from('rr_mensagens_clientes').select('id,empresa_id,remetente_email,assunto,mensagem,criado_em').order('criado_em',{ascending:false}).limit(100);
+  if(company)q=q.eq('empresa_id',company);
+  if(!adminMode)q=q.eq('remetente_id',owner);
+  const {data,error}=await q;
+  if(generation!==current||documentUserId!==owner||rrMessageRole!==role||(!adminMode&&$('rrMessageCompany').value!==company))return;
+  if(error||!Array.isArray(data))throw error||new Error('resultado');
+  for(const m of data){
+   const li=document.createElement('li'),title=document.createElement('strong'),meta=document.createElement('p'),body=document.createElement('p');
+   title.textContent=m.assunto;meta.className='muted';
+   meta.textContent=[companyNames.get(m.empresa_id)||'Empresa autorizada',adminMode?m.remetente_email:'',new Date(m.criado_em).toLocaleString('pt-BR')].filter(Boolean).join(' · ');
+   body.textContent=m.mensagem;li.append(title,meta,body);list.append(li);
+  }
+  msg.textContent=data.length?data.length+' mensagem(ns)'+(data.length===100?' — últimas 100':'')+'.':'Nenhuma mensagem.';
+ }catch(e){if(generation===current&&documentUserId===owner&&rrMessageRole===role){list.replaceChildren();msg.textContent='Mensagens indisponíveis. Verifique a configuração do módulo ou tente novamente.';}}
+}
+async function rrMessageInit(owner,current,role,rows){
+ if(generation!==current||documentUserId!==owner)return;
+ rrMessageRole=role;
+ if(role==='client'){
+  for(const c of rows)$('rrMessageCompany').append(new Option(c.nome,c.id));
+  if(!rows.length)return;
+  $('rrMessagePanel').hidden=false;
+  if(rows.length===1)$('rrMessageCompany').value=rows[0].id;
+ } 
+ await rrMessageLoad(owner,current,role);
+}
+function rrMessageBind(){
+ $('rrCompanyFilter').addEventListener('change',()=>{if(busy||admin.hidden||!activeUserId){$('rrCompanyFilter').value=rrFilterValue;return;}rrFilterOwner=activeUserId;rrFilterValue=$('rrCompanyFilter').value;render();});
+ for(const id of ['rrMessageCompany','rrMessageReload','rrInboxReload'])$(id).addEventListener(id==='rrMessageCompany'?'change':'click',async()=>{
+  if(busy||!documentUserId||!rrMessageRole)return;const owner=documentUserId,current=generation,role=rrMessageRole;
+  setBusy(true);try{await rrMessageLoad(owner,current,role);}finally{finish();}
+ });
+ $('rrMessageForm').addEventListener('submit',async ev=>{
+  ev.preventDefault();if(busy||rrMessageRole!=='client'||!documentUserId)return;
+  const owner=documentUserId,current=generation,empresa_id=$('rrMessageCompany').value,assunto=$('rrMessageSubject').value.trim(),mensagem=$('rrMessageBody').value.trim();
+  if(!empresa_id||!assunto||!mensagem)return;
+  setBusy(true);let sent=false;
+  try{
+   const {data:{user},error:ue}=await client.auth.getUser();if(ue||user?.id!==owner||generation!==current)throw new Error('auth');
+   const {error}=await client.from('rr_mensagens_clientes').insert({empresa_id,assunto,mensagem});if(error)throw error;
+   sent=true;if(generation!==current||documentUserId!==owner)return;
+   $('rrMessageSubject').value='';$('rrMessageBody').value='';
+   await rrMessageLoad(owner,current,'client');if(generation===current)$('rrMessageStatus').textContent='Mensagem enviada à RR. '+$('rrMessageStatus').textContent;
+  }catch(e){if(generation===current)$('rrMessageStatus').textContent=sent?'Mensagem enviada; atualize o histórico.':'Envio não confirmado. Atualize o histórico antes de tentar novamente.';}
+  finally{finish();}
+ });
+}
 // UI continuity only: RPCs and RLS still enforce authorization on every operation.
 function getAdminSessionKey(session){
  try{
@@ -163,7 +228,7 @@ async function loadAgenda(owner,current){
  if(generation!==current||documentUserId!==owner)return;
  list.replaceChildren();msg.textContent='Consultando vencimentos…';
  try{
-  const {data,error}=await client.from('rr_documentos').select('id,empresa_id,titulo,categoria,competencia,vencimento').eq('status','publicado').not('vencimento','is',null).order('vencimento',{ascending:true}).order('id',{ascending:true}).limit(101);
+  const {data,error}=await rrScopeQuery(client.from('rr_documentos').select('id,empresa_id,titulo,categoria,competencia,vencimento').eq('status','publicado').not('vencimento','is',null)).order('vencimento',{ascending:true}).order('id',{ascending:true}).limit(101);
   if(generation!==current||documentUserId!==owner)return;
   if(error||!Array.isArray(data))throw error||new Error('resultado');
   const today=agendaToday();if(today===null)throw new Error('data');
@@ -180,7 +245,7 @@ async function loadAgenda(owner,current){
  }catch(e){if(generation===current&&documentUserId===owner){list.replaceChildren();msg.textContent='Não foi possível consultar a agenda.';}}
 }
 async function loadPublished(owner,current){
- const {data,error}=await client.from('rr_documentos').select(docColumns).eq('status','publicado').order('criado_em',{ascending:false}).limit(100);
+ const {data,error}=await rrScopeQuery(client.from('rr_documentos').select(docColumns).eq('status','publicado')).order('criado_em',{ascending:false}).limit(100);
  if(generation!==current||documentUserId!==owner)return;
  $('publishedDocs').replaceChildren();
  if(error||!Array.isArray(data)){$('publishedStatus').textContent='Não foi possível consultar documentos.';return;}
@@ -1075,29 +1140,32 @@ function resetClients(){
  $('linkClientForm').reset();$('clientList').replaceChildren();$('clientStatus').textContent='';
  syncClientControls();
 }
-function reset(){conta.hidden=mfa.hidden=admin.hidden=true;login.hidden=true;activeUserId=null;adminSessionKey=null;resetClients();resetDocs();rr5Reset();rr6Reset();rr7Reset();closeCompany();$('companyStatus').textContent='';$('email').textContent='';$('empresasStatus').textContent='';$('companyList').replaceChildren();$('adminStatus').textContent='';$('mfaStatus').textContent='';$('enroll').hidden=$('setup').hidden=$('verify').hidden=$('factorLabel').hidden=true;$('factor').replaceChildren();$('code').value='';$('secret').textContent='';$('qr').removeAttribute('src');$('qr').hidden=true;enrollmentId=null;}
+function reset(){rrMessageReset();conta.hidden=mfa.hidden=admin.hidden=true;login.hidden=true;activeUserId=null;adminSessionKey=null;resetClients();resetDocs();rr5Reset();rr6Reset();rr7Reset();closeCompany();$('companyStatus').textContent='';$('email').textContent='';$('empresasStatus').textContent='';$('companyList').replaceChildren();$('adminStatus').textContent='';$('mfaStatus').textContent='';$('enroll').hidden=$('setup').hidden=$('verify').hidden=$('factorLabel').hidden=true;$('factor').replaceChildren();$('code').value='';$('secret').textContent='';$('qr').removeAttribute('src');$('qr').hidden=true;enrollmentId=null;}
 function showFactors(factors){$('factor').replaceChildren();for(const f of factors){const opt=document.createElement('option');opt.value=f.id;opt.textContent=f.friendly_name||'Autenticador TOTP';$('factor').append(opt);}$('factorLabel').hidden=factors.length<2;$('verify').hidden=false;}
 async function render(){if(busy){pendingRender=true;return;}const current=++generation;reset();status.textContent='';try{
- const {data:{session},error:se}=await client.auth.getSession();if(current!==generation)return;if(se)throw se;if(!session){savedForUser=null;login.hidden=false;return;}
+ const {data:{session},error:se}=await client.auth.getSession();if(current!==generation)return;if(se)throw se;if(!session){savedForUser=null;rrFilterOwner=null;rrFilterValue='';login.hidden=false;return;}
  const {data:{user},error:ue}=await client.auth.getUser();if(current!==generation)return;if(ue||!user)throw ue||new Error('session');
  if(savedForUser&&savedForUser!==user.id)savedForUser=null;
  $('email').textContent=user.email||'Conta autenticada';conta.hidden=false;
- const {data:rows,error:qe}=await client.from('rr_empresas').select('id,nome').order('nome').limit(100);if(current!==generation)return;$('empresasStatus').textContent=qe?'Não foi possível consultar permissões.':rows.length?`${rows.length}${rows.length===100?' ou mais':''} empresa(s) disponível(is) para esta conta.`:'Nenhuma empresa autorizada para esta conta.';
+ if(rrFilterOwner!==user.id){rrFilterOwner=null;rrFilterValue='';}
+ if(rrFilterValue){const {data:allowed,error:pe}=await client.rpc('rr_admin');if(current!==generation)return;if(!pe&&allowed===true)rrScope=rrFilterValue;else{rrFilterOwner=null;rrFilterValue='';}}
+ let rrCompanyQuery=client.from('rr_empresas').select('id,nome');if(rrScope)rrCompanyQuery=rrCompanyQuery.eq('id',rrScope);
+ const {data:rows,error:qe}=await rrCompanyQuery.order('nome').limit(100);if(current!==generation)return;$('empresasStatus').textContent=qe?'Não foi possível consultar permissões.':rows.length?`${rows.length}${rows.length===100?' ou mais':''} empresa(s) disponível(is) para esta conta.`:'Nenhuma empresa autorizada para esta conta.';
  documentUserId=user.id;
  if(!qe&&Array.isArray(rows)){for(const c of rows){companyNames.set(c.id,c.nome);$('myObligationCompany').append(new Option(c.nome,c.id));$('rr6Company').append(new Option(c.nome,c.id));$('rr7Company').append(new Option(c.nome,c.id));const li=document.createElement('li');li.textContent=c.nome;$('myCompanies').append(li);}}
  syncDocs();rr5Sync();rr6Sync();rr7Sync();if(!qe&&rows?.length===1){$('rr6Company').value=rows[0].id;$('rr7Company').value=rows[0].id;rr7Sync();await rr6SafeLoad(user.id,rows[0].id,current);if(current!==generation)return;}await loadPublished(user.id,current);if(current!==generation)return;await loadAgenda(user.id,current);if(current!==generation)return;
- const {data:member,error:me}=await client.from('rr_admins').select('user_id').eq('user_id',user.id).maybeSingle();if(current!==generation)return;if(me){status.textContent='Não foi possível verificar o perfil administrativo.';return;}if(!member)return;
+ const {data:member,error:me}=await client.from('rr_admins').select('user_id').eq('user_id',user.id).maybeSingle();if(current!==generation)return;if(me){status.textContent='Não foi possível verificar o perfil administrativo.';return;}if(!member){if(!qe&&Array.isArray(rows))await rrMessageInit(user.id,current,'client',rows);return;}
  const {data:aal,error:ae}=await client.auth.mfa.getAuthenticatorAssuranceLevel();if(current!==generation)return;if(ae)throw ae;
  if(aal.currentLevel==='aal2'&&aal.nextLevel==='aal2'){
   const {data:allowed,error:pe}=await client.rpc('rr_admin');if(current!==generation)return;if(pe||allowed!==true){status.textContent='A autorização administrativa não foi confirmada.';return;}
   const {data:companies,error:ce}=await client.from('rr_empresas').select('id,nome').order('nome').limit(100);if(current!==generation)return;if(ce){status.textContent=savedForUser===user.id?'Cadastro confirmado, mas não foi possível atualizar a lista.':'Não foi possível consultar empresas.';return;}
-  for(const c of companies){const li=document.createElement('li');li.textContent=c.nome;$('companyList').append(li);}$('adminStatus').textContent=`${companies.length}${companies.length===100?' ou mais':''} empresa(s) disponíveis.`;activeUserId=user.id;adminSessionKey=session.user?.id===user.id?getAdminSessionKey(session):null;admin.hidden=false;
-  for(const c of companies){const opt=document.createElement('option');opt.value=c.id;opt.textContent=c.nome;$('clientCompany').append(opt);$('docCompany').append(new Option(c.nome,c.id));$('obligationCompany').append(new Option(c.nome,c.id));companyNames.set(c.id,c.nome);}
-  syncClientControls();syncDocs();rr5Sync();rr7Sync();if(savedForUser===user.id){$('companyStatus').textContent='Empresa cadastrada com sucesso!';}return;
+  for(const c of companies){$('rrCompanyFilter').append(new Option(c.nome,c.id));}if(rrScope&&!companies.some(c=>c.id===rrScope)){$('rrCompanyFilter').append(new Option('Empresa selecionada',rrScope));} $('rrCompanyFilter').value=rrScope;const visibleCompanies=rrScope?companies.filter(c=>c.id===rrScope):companies;for(const c of visibleCompanies){const li=document.createElement('li');li.textContent=c.nome;$('companyList').append(li);}$('adminStatus').textContent=`${companies.length}${companies.length===100?' ou mais':''} empresa(s) disponíveis.`;activeUserId=user.id;adminSessionKey=session.user?.id===user.id?getAdminSessionKey(session):null;admin.hidden=false;
+  for(const c of visibleCompanies){const opt=document.createElement('option');opt.value=c.id;opt.textContent=c.nome;$('clientCompany').append(opt);$('docCompany').append(new Option(c.nome,c.id));$('obligationCompany').append(new Option(c.nome,c.id));companyNames.set(c.id,c.nome);}
+  if(rrScope&&visibleCompanies.length===1){for(const id of ['clientCompany','docCompany','obligationCompany','myObligationCompany','rr6Company','rr7Company'])$(id).value=rrScope;} syncClientControls();syncDocs();rr5Sync();rr7Sync();await rrMessageInit(user.id,current,'admin',visibleCompanies);if(current!==generation)return;if(savedForUser===user.id){$('companyStatus').textContent='Empresa cadastrada com sucesso!';}return;
  }
  mfa.hidden=false;const {data:fs,error:fe}=await client.auth.mfa.listFactors();if(current!==generation)return;if(fe)throw fe;const factors=(fs.totp||[]).filter(f=>f.status==='verified');if(factors.length)showFactors(factors);else if(aal.nextLevel==='aal2'){$('mfaStatus').textContent='Já existe um fator de outro tipo. Solicite revisão ao escritório.';}else $('enroll').hidden=false;
  }catch(e){if(current!==generation)return;admin.hidden=true;mfa.hidden=true;status.textContent='Não foi possível concluir a validação de segurança. Tente sair e entrar novamente.';if(conta.hidden)login.hidden=false;}}
-function setBusy(v){busy=v;for(const id of ['sair','enroll','verifyButton','entrar','newCompany','saveCompany','cancelCompany','companyName','companyCnpj'])$(id).disabled=v;syncClientControls();syncDocs();rr5Sync();rr6Sync();rr7Sync();}
+function setBusy(v){busy=v;rrMessageControls();for(const id of ['sair','enroll','verifyButton','entrar','newCompany','saveCompany','cancelCompany','companyName','companyCnpj'])$(id).disabled=v;syncClientControls();syncDocs();rr5Sync();rr6Sync();rr7Sync();}
 function finish(refresh=false){setBusy(false);const again=pendingRender||refresh;pendingRender=false;if(again)render();}
 async function ensureClientAdmin(owner){
  const {data:{user},error:ue}=await client.auth.getUser();
@@ -1194,7 +1262,7 @@ async function init(){try{const {createClient}=await import('https://cdn.jsdeliv
  $('documentForm').addEventListener('submit',ev=>{ev.preventDefault();documentAction('upload');});
  $('reloadPublished').addEventListener('click',async()=>{if(busy||!documentUserId)return;const owner=documentUserId,current=generation;setBusy(true);try{await loadPublished(owner,current);}catch(e){$('publishedDocs').replaceChildren();$('publishedStatus').textContent='Consulta indisponível.';}finally{finish();}});
  $('reloadAgenda').addEventListener('click',async()=>{if(busy||!documentUserId)return;const owner=documentUserId,current=generation;setBusy(true);try{await loadAgenda(owner,current);}finally{finish();}});
- rr5Bind();rr6Bind();rr7Bind();
+ rr5Bind();rr6Bind();rr7Bind();rrMessageBind();
  client.auth.onAuthStateChange((event,session)=>{
   if(!['SIGNED_IN','SIGNED_OUT','USER_UPDATED','TOKEN_REFRESHED','MFA_CHALLENGE_VERIFIED'].includes(event))return;
   const key=getAdminSessionKey(session);
