@@ -68,7 +68,7 @@ declare v_email text; v_row record; v_count integer:=0;
 begin
  if auth.uid() is null then raise exception 'Acesso negado' using errcode='42501'; end if;
  if exists(select 1 from public.rr_admins where user_id=auth.uid()) then return 0; end if;
- select lower(email) into v_email from auth.users where id=auth.uid() and email_confirmed_at is not null;
+ select lower(email) into v_email from auth.users where id=auth.uid() and email_confirmed_at is not null and coalesce(encrypted_password,'')<>'';
  if v_email is null then return 0; end if;
  for v_row in select id,empresa_id from public.rr_convites where email=v_email and estado='pendente' and expira_em>now() for update loop
   insert into public.rr_vinculos(user_id,empresa_id) values(auth.uid(),v_row.empresa_id) on conflict(user_id,empresa_id) do nothing;
