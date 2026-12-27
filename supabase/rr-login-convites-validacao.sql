@@ -31,13 +31,26 @@ begin
  if exists(select 1 from auth.users u join public.rr_vinculos v on v.user_id=u.id where lower(u.email)=v_email and v.empresa_id=p_empresa) then raise exception 'Cliente ja vinculado'; end if;
  insert into public.rr_convites(empresa_id,nome,email,criado_por) values(p_empresa,v_nome,v_email,auth.uid())
  on conflict(empresa_id,email) do update set nome=excluded.nome,criado_por=excluded.criado_por,criado_em=now(),expira_em=now()+interval '7 days',estado='pendente',aceito_por=null,aceito_em=null
- where rr_convites.estado in ('pendente','revogado')
+ 
  returning id into v_id;
- if v_id is null then raise exception 'Convite ja aceito; revise o vinculo existente'; end if;
+ if v_id is null then raise exception 'Convite nao preparado'; end if;
  return v_id;
 end; $$;
 revoke all on function public.rr_convite_preparar(uuid,text,text) from public,anon,authenticated;
 grant execute on function public.rr_convite_preparar(uuid,text,text) to authenticated;
+
+create function public.rr_convite_conta(p_id uuid)
+returns text language plpgsql stable security definer set search_path='' as $
+declare v_email text; v_status text;
+begin
+ if auth.uid() is null or public.rr_admin() is distinct from true then raise exception 'Acesso negado' using errcode='42501'; end if;
+ select email into v_email from public.rr_convites where id=p_id and estado='pendente' and expira_em>now();
+ if v_email is null then raise exception 'Convite invalido'; end if;
+ select case when email_confirmed_at is not null then 'confirmada' else 'nao_confirmada' end into v_status from auth.users where lower(email)=v_email;
+ return coalesce(v_status,'nova');
+end; $;
+revoke all on function public.rr_convite_conta(uuid) from public,anon,authenticated;
+grant execute on function public.rr_convite_conta(uuid) to authenticated;
 
 create function public.rr_convite_revogar(p_id uuid,p_empresa uuid)
 returns boolean language plpgsql security definer set search_path='' as $$
