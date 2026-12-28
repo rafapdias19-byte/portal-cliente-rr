@@ -6,7 +6,7 @@ Base: correcao-mfa-chave-estavel. Não publicar diretamente em produção. O bra
 1. Replicar o esquema do portal em ambiente isolado com contas fictícias; não copiar dados fiscais reais.
 2. Ajustar as credenciais públicas do frontend para o ambiente de teste e executar rr-login-convites-validacao.sql. Não executar no banco produtivo antes da validação.
 3. Publicar a Edge Function rr-convidar-cliente com RR_PORTAL_ORIGIN igual à origem HTTPS exata do frontend (sem barra final). As chaves de serviço ficam somente no servidor. Manter validação do token via getUser e rr_admin.
-4. No Supabase Auth, habilitar e-mail/senha, manter confirmação de e-mail e desabilitar novos cadastros públicos. Validar que convites administrativos e Google de contas existentes continuam funcionando. Configurar Site URL e redirect URLs exatas.
+4. No Supabase Auth, habilitar e-mail/senha, manter confirmação de e-mail e desabilitar novos cadastros públicos. Validar que convites administrativos e Google de contas existentes continuam funcionando. Configurar Site URL e redirect URLs exatas: https://<origem-de-teste>/ e https://<origem-de-teste>/index.html. O segundo caminho é usado na recuperação, inclusive para identificar retornos PKCE legados. Não usar wildcard aberto.
 5. Configurar SMTP próprio, remetente RR e os modelos de e-mail abaixo. Não mudar os templates do projeto produtivo antes de publicar uma versão compatível.
 6. Conferir service worker, cache, instalação PWA e entrega das notificações.
 
@@ -25,7 +25,7 @@ HTML:
 <p>Use o link para definir ou recuperar sua senha do portal. Se não reconhece esta solicitação, ignore a mensagem.</p>
 <p><a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=recovery">Definir senha</a></p>
 
-Os links usam token_hash e confirmação manual; não armazenar tokens em logs. A autorização pendente dura 7 dias, mas o link de autenticação tem a validade independente configurada no Supabase. Reenvio deve emitir novo link. Para contas já confirmadas, a função envia um link de definição/recuperação de senha sem criar novo UUID.
+Os links novos usam token_hash e confirmação manual; o portal também trata retornos legados com fragmento invite/recovery e código PKCE no caminho de recuperação. O token é removido da URL antes da inicialização do SDK. A confirmação só permite trocar a senha da sessão retornada e validada pelo Auth. No login por senha, convites pendentes válidos para o e-mail verificado também podem ser aceitos (para recuperar vínculos se houve interrupção do primeiro acesso). não armazenar tokens em logs. A autorização pendente dura 7 dias, mas o link de autenticação tem a validade independente configurada no Supabase. Reenvio deve emitir novo link. Para contas já confirmadas, a função envia um link de definição/recuperação de senha sem criar novo UUID.
 
 ## Testes obrigatórios antes da publicação
 - Administrador AAL1 não envia convite, não vê lista de convites e não edita dados; AAL2 autorizado.
@@ -39,3 +39,9 @@ Os links usam token_hash e confirmação manual; não armazenar tokens em logs. 
 - Revisar funções SECURITY DEFINER, políticas RLS e alertas do Supabase; conferir rollback e backup.
 
 Verificações feitas nesta etapa: leitura do esquema existente (UUIDs confirmados), revisão das regras rr_admin/rr_acesso, verificação de sintaxe do JavaScript. Testes reais de Auth, SMTP, SQL novo e deploy ainda pendentes. Nenhum convite real enviado.
+
+## Revisão de 28/12/2026
+- Base: validacao-login-convites-rr, que contém também PWA, mensagens, filtro por empresa e correção do MFA. A main divergiu apenas pela inclusão de dois ícones na raiz do repositório; manter esses arquivos ao integrar.
+- Corrigidos delimitadores SQL de rr_convite_conta e tratamento de retorno de convite/recuperação, inclusive verificação da identidade antes de salvar a senha.
+- Não testar com dados reais nem implantar função/migração no projeto produtivo. A branch ainda aponta para a configuração pública do projeto original: substituir URL/chave por projeto de teste antes de publicar preview para testes funcionais.
+- Verificar separadamente reenvio para conta não confirmada, links antigos e cancelados, recuperação em outro navegador com token_hash, e usuário administrativo sem AAL2.
