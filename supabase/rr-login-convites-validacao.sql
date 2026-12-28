@@ -40,7 +40,7 @@ revoke all on function public.rr_convite_preparar(uuid,text,text) from public,an
 grant execute on function public.rr_convite_preparar(uuid,text,text) to authenticated;
 
 create function public.rr_convite_conta(p_id uuid)
-returns text language plpgsql stable security definer set search_path='' as $
+returns text language plpgsql stable security definer set search_path='' as $$
 declare v_email text; v_status text;
 begin
  if auth.uid() is null or public.rr_admin() is distinct from true then raise exception 'Acesso negado' using errcode='42501'; end if;
@@ -48,7 +48,7 @@ begin
  if v_email is null then raise exception 'Convite invalido'; end if;
  select case when email_confirmed_at is not null then 'confirmada' else 'nao_confirmada' end into v_status from auth.users where lower(email)=v_email;
  return coalesce(v_status,'nova');
-end; $;
+end; $$;
 revoke all on function public.rr_convite_conta(uuid) from public,anon,authenticated;
 grant execute on function public.rr_convite_conta(uuid) to authenticated;
 
