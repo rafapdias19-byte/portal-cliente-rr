@@ -45,3 +45,10 @@ Verificações feitas nesta etapa: leitura do esquema existente (UUIDs confirmad
 - Corrigidos delimitadores SQL de rr_convite_conta e tratamento de retorno de convite/recuperação, inclusive verificação da identidade antes de salvar a senha.
 - Não testar com dados reais nem implantar função/migração no projeto produtivo. A branch ainda aponta para a configuração pública do projeto original: substituir URL/chave por projeto de teste antes de publicar preview para testes funcionais.
 - Verificar separadamente reenvio para conta não confirmada, links antigos e cancelados, recuperação em outro navegador com token_hash, e usuário administrativo sem AAL2.
+
+### Resultados desta revisão
+- Sintaxe JavaScript: aprovada.
+- 9/9 testes simulados do reconhecimento de links: aprovados (token hash, fragmento, PKCE, OAuth normal e entradas incompletas ou inválidas).
+- 7/7 testes simulados dos handlers de confirmação/senha: aprovados (incluindo sessão errada, troca de identidade, senha divergente e falha do RPC).
+- Bloco dos módulos de negócio preservado byte a byte em relação à branch de validação anterior. Delimitadores SQL conferidos; execução SQL e testes Auth/SMTP reais ainda pendentes.
+- Nenhuma alteração na main, no banco de produção, nos modelos de e-mail ou nas funções implantadas. Não promover até executar testes completos em ambiente isolado.
