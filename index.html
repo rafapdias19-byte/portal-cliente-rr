@@ -37,10 +37,10 @@ body:not(.rr-verified) #rrInstallPanel{display:none!important}
 #rrWorkspaceHint{font-size:14px;color:#e7c77c}#conta.rr-workspace > p.notice{display:none!important}
 @media(max-width:480px){#rrWorkspaceNav button{font-size:13px;padding:12px 9px}#mfa{padding:20px}}
 </style>
-<link rel="manifest" href="/manifest.webmanifest">
+<link rel="manifest" href="/manifest.webmanifest?v=2">
 <meta name="theme-color" content="#171717">
-<link rel="icon" type="image/png" href="/pwa/icon-192.png">
-<link rel="apple-touch-icon" href="/pwa/icon-192.png">
+<link rel="icon" type="image/png" href="/pwa/icon-192.png?v=2">
+<link rel="apple-touch-icon" href="/pwa/icon-192.png?v=2">
 <script src="/pwa/install.js" defer></script>
 </head>
 <body>
@@ -126,7 +126,7 @@ const $=id=>document.getElementById(id);
 const status=$('status'),login=$('login'),conta=$('conta'),entrar=$('entrar'),sair=$('sair'),mfa=$('mfa'),admin=$('admin');
 // Cada ambiente usa seu proprio retorno OAuth; o Supabase precisa autorizar a URL exata.
 const portal=location.origin+'/';
-let client, generation=0, busy=false, pendingRender=false, enrollmentId=null, activeUserId=null, savedForUser=null;
+let client, generation=0, busy=false, pendingRender=false, enrollmentId=null, mfaSessionKey=null, activeUserId=null, savedForUser=null;
 let documentUserId=null, companyNames=new Map(), adminSessionKey=null;
 let rrFilterOwner=null,rrFilterValue='',rrMessageRole='',rrScope='';
 function rrScopeQuery(query){return rrScope?query.eq('empresa_id',rrScope):query;}
@@ -265,14 +265,18 @@ function rrMessageBind(){
  });
 }
 // UI continuity only: RPCs and RLS still enforce authorization on every operation.
-function getAdminSessionKey(session){
+function getSessionContinuityKey(session,level){
  try{
   const segment=session?.access_token?.split('.')[1];if(!segment||!session?.user?.id)return null;
   const base64=segment.replace(/-/g,'+').replace(/_/g,'/');
   const claims=JSON.parse(atob(base64.padEnd(Math.ceil(base64.length/4)*4,'=')));
-  if(claims.aal!=='aal2'||claims.sub!==session.user.id||typeof claims.session_id!=='string'||!claims.session_id)return null;
+  if(claims.aal!==level||claims.sub!==session.user.id||typeof claims.session_id!=='string'||!claims.session_id)return null;
   return claims.sub+':'+claims.session_id;
  }catch{return null;}
+}
+function getAdminSessionKey(session){return getSessionContinuityKey(session,'aal2');}
+function isRoutineMfaEvent(event,session){
+ return (event==='SIGNED_IN'||event==='TOKEN_REFRESHED')&&!!mfaSessionKey&&mfaSessionKey===getSessionContinuityKey(session,'aal1')&&!mfa.hidden;
 }
 const docFields=['docTitle','docCategory','docPeriod','docDue','docFile','saveDoc','reloadDocs'];
 const docColumns='id,empresa_id,titulo,categoria,competencia,vencimento,arquivo_path,status';
@@ -1228,7 +1232,7 @@ function resetClients(){
  $('linkClientForm').reset();$('clientList').replaceChildren();$('clientStatus').textContent='';
  syncClientControls();
 }
-function reset(){$('rrPushPanel').hidden=true;$('rrPushStatus').textContent='';document.body.classList.remove('rr-verified');rrWorkspaceView('');rrMessageReset();conta.hidden=mfa.hidden=admin.hidden=true;login.hidden=true;activeUserId=null;adminSessionKey=null;resetClients();resetDocs();rr5Reset();rr6Reset();rr7Reset();closeCompany();$('companyStatus').textContent='';$('email').textContent='';$('empresasStatus').textContent='';$('companyList').replaceChildren();$('adminStatus').textContent='';$('mfaStatus').textContent='';$('enroll').hidden=$('setup').hidden=$('verify').hidden=$('factorLabel').hidden=true;$('factor').replaceChildren();$('code').value='';$('secret').textContent='';$('qr').removeAttribute('src');$('qr').hidden=true;enrollmentId=null;}
+function reset(){$('rrPushPanel').hidden=true;$('rrPushStatus').textContent='';document.body.classList.remove('rr-verified');rrWorkspaceView('');rrMessageReset();conta.hidden=mfa.hidden=admin.hidden=true;login.hidden=true;activeUserId=null;adminSessionKey=null;resetClients();resetDocs();rr5Reset();rr6Reset();rr7Reset();closeCompany();$('companyStatus').textContent='';$('email').textContent='';$('empresasStatus').textContent='';$('companyList').replaceChildren();$('adminStatus').textContent='';$('mfaStatus').textContent='';$('enroll').hidden=$('setup').hidden=$('verify').hidden=$('factorLabel').hidden=true;$('factor').replaceChildren();$('code').value='';$('secret').textContent='';$('qr').removeAttribute('src');$('qr').hidden=true;enrollmentId=null;mfaSessionKey=null;}
 function showFactors(factors){$('factor').replaceChildren();for(const f of factors){const opt=document.createElement('option');opt.value=f.id;opt.textContent=f.friendly_name||'Autenticador TOTP';$('factor').append(opt);}$('factorLabel').hidden=factors.length<2;$('verify').hidden=false;}
 async function render(){if(busy){pendingRender=true;return;}const current=++generation;reset();status.textContent='';try{
  const {data:{session},error:se}=await client.auth.getSession();if(current!==generation)return;if(se)throw se;if(!session){savedForUser=null;rrFilterOwner=null;rrFilterValue='';login.hidden=false;return;}
@@ -1238,6 +1242,7 @@ async function render(){if(busy){pendingRender=true;return;}const current=++gene
  // Nenhuma consulta empresarial ou montagem de menus antes do AAL2.
  const {data:aal,error:ae}=await client.auth.mfa.getAuthenticatorAssuranceLevel();if(current!==generation)return;if(ae||!aal)throw ae||new Error('aal');
  if(aal.currentLevel!=='aal2'||aal.nextLevel!=='aal2'){
+  mfaSessionKey=session.user?.id===user.id?getSessionContinuityKey(session,'aal1'):null;
   mfa.hidden=false;
   const {data:fs,error:fe}=await client.auth.mfa.listFactors();if(current!==generation)return;if(fe)throw fe;
   const factors=(fs.totp||[]).filter(f=>f.status==='verified');
@@ -1362,7 +1367,7 @@ async function init(){try{const {createClient}=await import('https://cdn.jsdeliv
  const q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.slice(1));const authError=q.has('error')||h.has('error');if(authError)history.replaceState(null,'',location.pathname);
  entrar.addEventListener('click',async()=>{if(busy)return;setBusy(true);status.textContent='Redirecionando para o Google…';try{const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:portal}});if(error)throw error;}catch(e){finish();status.textContent='Não foi possível iniciar o login com Google.';}});
  sair.addEventListener('click',async()=>{if(busy)return;setBusy(true);++generation;savedForUser=null;rrFilterOwner=null;rrFilterValue='';reset();try{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;}catch(e){status.textContent='Não foi possível encerrar a sessão.';}finally{finish(true);}});
- $('enroll').addEventListener('click',async()=>{if(busy)return;setBusy(true);$('mfaStatus').textContent='';try{const {data,error}=await client.auth.mfa.enroll({factorType:'totp',issuer:'RR Contabilidade',friendlyName:'RR '+new Date().toISOString()});if(error)throw error;enrollmentId=data.id;$('secret').textContent=data.totp.secret;const uri=data.totp.qr_code;if(typeof uri==='string'&&uri.startsWith('data:image/svg+xml')){$('qr').src=uri;$('qr').hidden=false;}$('setup').hidden=false;$('enroll').hidden=true;$('verify').hidden=false;}catch(e){$('mfaStatus').textContent='Não foi possível configurar o autenticador. Verifique se TOTP está habilitado no projeto.';}finally{finish();}});
+ $('enroll').addEventListener('click',async()=>{if(busy||enrollmentId||mfa.hidden||$('enroll').hidden)return;setBusy(true);$('mfaStatus').textContent='';try{const {data,error}=await client.auth.mfa.enroll({factorType:'totp',issuer:'RR Contabilidade',friendlyName:'RR '+new Date().toISOString()});if(error)throw error;enrollmentId=data.id;$('secret').textContent=data.totp.secret;const uri=data.totp.qr_code;if(typeof uri==='string'&&uri.startsWith('data:image/svg+xml')){$('qr').src=uri;$('qr').hidden=false;}$('setup').hidden=false;$('enroll').hidden=true;$('verify').hidden=false;}catch(e){$('mfaStatus').textContent='Não foi possível configurar o autenticador. Verifique se TOTP está habilitado no projeto.';}finally{finish();}});
  $('verify').addEventListener('submit',async ev=>{ev.preventDefault();if(busy)return;const code=$('code').value.trim(),factorId=enrollmentId||$('factor').value;if(!factorId||!/^\d{6}$/.test(code))return;setBusy(true);let verified=false;try{const {error}=await client.auth.mfa.challengeAndVerify({factorId,code});if(error)throw error;verified=true;}catch(e){$('mfaStatus').textContent='Código não validado. Confira o código atual do aplicativo e tente novamente.';}finally{$('code').value='';finish(verified);}});
  $('newCompany').addEventListener('click',()=>{if(busy||admin.hidden||!activeUserId)return;savedForUser=null;$('companyStatus').textContent='';$('companyForm').hidden=false;$('newCompany').setAttribute('aria-expanded','true');$('companyName').focus();});
  $('cancelCompany').addEventListener('click',()=>{if(busy)return;closeCompany();$('companyStatus').textContent='';$('newCompany').focus();});
@@ -1399,7 +1404,9 @@ async function init(){try{const {createClient}=await import('https://cdn.jsdeliv
   // Supabase can emit SIGNED_IN again when a mobile file picker returns focus.
   // Do not reset the form/list for a routine event in the already validated session.
   if((event==='SIGNED_IN'||event==='TOKEN_REFRESHED')&&key&&key===adminSessionKey&&activeUserId===session.user.id&&!admin.hidden)return;
-  setTimeout(()=>{if(busy){pendingRender=true;return;}if(event==='TOKEN_REFRESHED'&&enrollmentId)return;render();},0);
+  // Preservar o QR apenas em eventos rotineiros da mesma sessão AAL1.
+  if(isRoutineMfaEvent(event,session))return;
+  setTimeout(()=>{if(isRoutineMfaEvent(event,session))return;if(busy){pendingRender=true;return;}render();},0);
  });
  await render();if(authError)status.textContent='Não foi possível concluir o login com Google.';
  }catch(e){status.textContent='Não foi possível carregar o serviço de autenticação.';}}
