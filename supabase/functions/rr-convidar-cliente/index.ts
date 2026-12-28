@@ -37,8 +37,18 @@ Deno.serve(async (req) => {
     let result;
     if (account.data === "confirmada") {
       result = await privileged.auth.resetPasswordForEmail(normalized,{redirectTo: origin + '/index.html'});
-    } else {
+    } else if (account.data === "nova" || account.data === "nao_confirmada") {
       result = await privileged.auth.admin.inviteUserByEmail(normalized,{redirectTo});
+      // The address may have been confirmed between the lookup and the invite.
+      // Never retry a different email action for arbitrary SMTP or rate-limit errors.
+      if (result.error?.code === "email_exists" || result.error?.code === "user_already_exists") {
+        const current = await caller.rpc("rr_convite_conta",{p_id:prepared.data});
+        if (!current.error && current.data === "confirmada") {
+          result = await privileged.auth.resetPasswordForEmail(normalized,{redirectTo: origin + '/index.html'});
+        }
+      }
+    } else {
+      return response(400,{ok:false,stage:"account"});
     }
     if (result.error) return response(502,{ok:false,stage:"email",pending:true});
     return response(200,{ok:true});
