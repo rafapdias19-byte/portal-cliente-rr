@@ -127,7 +127,8 @@ const $=id=>document.getElementById(id);
 const status=$('status'),login=$('login'),conta=$('conta'),entrar=$('entrar'),sair=$('sair'),mfa=$('mfa'),admin=$('admin');
 // Cada ambiente usa seu proprio retorno OAuth; o Supabase precisa autorizar a URL exata.
 const portal=location.origin+'/';
-let rrPasswordMode=false, rrTokenHash=null, rrTokenType=null;
+let rrPasswordMode=false, rrPasswordLink=null, rrPasswordUser=null;
+const rrRecoveryRedirect=location.origin+'/index.html';
 let client, generation=0, busy=false, pendingRender=false, enrollmentId=null, mfaSessionKey=null, activeUserId=null, savedForUser=null;
 let documentUserId=null, companyNames=new Map(), adminSessionKey=null;
 let rrFilterOwner=null,rrFilterValue='',rrMessageRole='',rrScope='';
@@ -1375,17 +1376,66 @@ async function clientAction(action,record){
   else{$('clientList').replaceChildren();$('clientStatus').textContent=completed?success+' Não foi possível atualizar a lista.':action==='list'?'Não foi possível consultar os clientes.':'Não foi possível confirmar a operação. Atualize a lista antes de tentar novamente.';}
  }finally{finish(refresh);}
 }
-async function init(){try{const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');client=createClient('https://yslcbklhbqpuprwruurx.supabase.co','sb_publishable_60Yl94MWnTez94jjmV5vlA_DVfjXl_-',{auth:{flowType:'pkce',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
- const q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.slice(1));const authError=q.has('error')||h.has('error');
- rrTokenHash=q.get('token_hash');rrTokenType=q.get('type');
- if(rrTokenHash&&['invite','recovery'].includes(rrTokenType)){rrPasswordMode=true;history.replaceState(null,'',location.pathname);}
- else if(authError)history.replaceState(null,'',location.pathname);
+// Parse password links before the SDK can consume or discard URL credentials.
+function rrReadPasswordLink(q,h,path){
+ const valid=t=>t==='invite'||t==='recovery';
+ if(q.get('token_hash')&&valid(q.get('type')))return {kind:'otp',token_hash:q.get('token_hash'),type:q.get('type')};
+ if(valid(h.get('type'))&&h.get('access_token')&&h.get('refresh_token'))return {kind:'session',access_token:h.get('access_token'),refresh_token:h.get('refresh_token')};
+ if(path==='/index.html'&&q.get('code'))return {kind:'code',code:q.get('code')};
+ return null;
+}
+async function init(){try{
+ const q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.slice(1));
+ const authError=['error','error_code','error_description'].some(k=>q.has(k)||h.has(k));
+ rrPasswordLink=authError?null:rrReadPasswordLink(q,h,location.pathname);
+ rrPasswordMode=!!rrPasswordLink;
+ if(rrPasswordMode||authError)history.replaceState(null,'',location.pathname);
+ const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+ client=createClient('https://yslcbklhbqpuprwruurx.supabase.co','sb_publishable_60Yl94MWnTez94jjmV5vlA_DVfjXl_-',{auth:{flowType:'pkce',detectSessionInUrl:!rrPasswordMode&&!authError,persistSession:true,autoRefreshToken:true}});
  $('rrShowPassword').addEventListener('change',()=>{$('rrLoginPassword').type=$('rrShowPassword').checked?'text':'password';});
- $('rrLoginForm').addEventListener('submit',async ev=>{ev.preventDefault();if(busy)return;setBusy(true);let ok=false;try{const {error}=await client.auth.signInWithPassword({email:$('rrLoginEmail').value.trim().toLowerCase(),password:$('rrLoginPassword').value});if(error)throw error;ok=true;}catch{status.textContent='Não foi possível entrar. Confira o e-mail e a senha ou solicite a recuperação.';}finally{$('rrLoginPassword').value='';finish(ok);}});
- $('rrForgot').addEventListener('click',async()=>{if(busy)return;const email=$('rrLoginEmail').value.trim().toLowerCase();if(!email||!$('rrLoginEmail').checkValidity()){$('rrLoginEmail').focus();status.textContent='Informe seu e-mail cadastrado.';return;}setBusy(true);try{const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:portal});if(error)throw error;status.textContent='Se o e-mail estiver cadastrado, você receberá um link para definir sua senha.';}catch{status.textContent='Não foi possível solicitar o link agora.';}finally{finish();}});
- $('rrConfirmLink').addEventListener('click',async()=>{if(busy||!rrPasswordMode||!rrTokenHash)return;setBusy(true);try{const {data,error}=await client.auth.verifyOtp({token_hash:rrTokenHash,type:rrTokenType});if(error||!data.session)throw error||Error('session');rrTokenHash=null;$('rrConfirmLink').hidden=true;$('rrPasswordForm').hidden=false;}catch{status.textContent='Link inválido ou vencido. Solicite um novo convite ou recuperação.';}finally{finish();}});
- $('rrPasswordForm').addEventListener('submit',async ev=>{ev.preventDefault();if(busy||!rrPasswordMode||$('rrPasswordForm').hidden)return;const password=$('rrNewPassword').value;if(password.length<12||password!==$('rrRepeatPassword').value){status.textContent='As senhas devem ser iguais e ter pelo menos 12 caracteres.';return;}setBusy(true);let ok=false;try{const {error}=await client.auth.updateUser({password});if(error)throw error;const accepted=await client.rpc('rr_convite_aceitar');if(accepted.error)throw accepted.error;rrPasswordMode=false;ok=true;$('rrPasswordSetup').hidden=true;$('rrPasswordForm').reset();}catch{status.textContent='Não foi possível salvar a senha.';}finally{finish(ok);}});
- $('rrCancelPassword').addEventListener('click',async()=>{if(busy)return;setBusy(true);rrPasswordMode=false;rrTokenHash=null;$('rrPasswordForm').reset();$('rrPasswordForm').hidden=true;$('rrConfirmLink').hidden=false;$('rrPasswordSetup').hidden=true;try{await client.auth.signOut({scope:'local'});}finally{finish(true);}});
+ $('rrLoginForm').addEventListener('submit',async ev=>{
+  ev.preventDefault();if(busy)return;setBusy(true);let ok=false,message='';
+  try{
+   const {data,error}=await client.auth.signInWithPassword({email:$('rrLoginEmail').value.trim().toLowerCase(),password:$('rrLoginPassword').value});
+   if(error||!data?.user?.id)throw Error('login');ok=true;
+   // Only accept outstanding administrator invitations for this verified account.
+   const accepted=await client.rpc('rr_convite_aceitar');
+   if(accepted.error)message='Login confirmado. Não foi possível verificar novos convites; fale com a RR se a empresa não aparecer.';
+  }catch{message='Não foi possível entrar. Confira o e-mail e a senha ou solicite a recuperação.';}
+  finally{$('rrLoginPassword').value='';finish(ok);if(message)status.textContent=message;}
+ });
+ $('rrForgot').addEventListener('click',async()=>{if(busy)return;const email=$('rrLoginEmail').value.trim().toLowerCase();if(!email||!$('rrLoginEmail').checkValidity()){$('rrLoginEmail').focus();status.textContent='Informe seu e-mail cadastrado.';return;}setBusy(true);try{const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:rrRecoveryRedirect});if(error)throw error;status.textContent='Se o e-mail estiver cadastrado, você receberá um link para definir sua senha.';}catch{status.textContent='Não foi possível solicitar o link agora.';}finally{finish();}});
+ $('rrConfirmLink').addEventListener('click',async()=>{
+  if(busy||!rrPasswordMode||!rrPasswordLink)return;
+  setBusy(true);let message='';
+  try{
+   const link=rrPasswordLink;
+   // Never fall back to a pre-existing account if an invitation is invalid.
+   const result=link.kind==='otp'?await client.auth.verifyOtp({token_hash:link.token_hash,type:link.type}):link.kind==='session'?await client.auth.setSession({access_token:link.access_token,refresh_token:link.refresh_token}):await client.auth.exchangeCodeForSession(link.code);
+   if(result.error||!result.data?.session?.user?.id)throw Error('link');
+   const verified=await client.auth.getUser();
+   if(verified.error||verified.data?.user?.id!==result.data.session.user.id)throw Error('link');
+   rrPasswordUser=verified.data.user.id;rrPasswordLink=null;
+   $('rrConfirmLink').hidden=true;$('rrPasswordForm').hidden=false;
+   message='E-mail confirmado. Agora defina a sua senha.';
+  }catch{message='Link inválido, vencido ou aberto em outro navegador. Solicite um novo link à RR ou use Esqueci minha senha.';}
+  finally{finish();status.textContent=message;}
+ });
+ $('rrPasswordForm').addEventListener('submit',async ev=>{
+  ev.preventDefault();if(busy||!rrPasswordMode||!rrPasswordUser||$('rrPasswordForm').hidden)return;
+  const password=$('rrNewPassword').value;
+  if(password.length<12||password!==$('rrRepeatPassword').value){status.textContent='As senhas devem ser iguais e ter pelo menos 12 caracteres.';return;}
+  setBusy(true);let ok=false,saved=false,message='';
+  try{
+   const verified=await client.auth.getUser();
+   if(verified.error||verified.data?.user?.id!==rrPasswordUser)throw Error('session');
+   const {error}=await client.auth.updateUser({password});if(error)throw error;saved=true;
+   const accepted=await client.rpc('rr_convite_aceitar');if(accepted.error)throw accepted.error;
+   rrPasswordMode=false;rrPasswordUser=null;ok=true;$('rrPasswordSetup').hidden=true;$('rrPasswordForm').reset();
+  }catch{message=saved?'Senha salva, mas o vínculo não foi confirmado. Entre com a nova senha e confira suas empresas.':'Não foi possível salvar a senha. Confira o link e os requisitos de senha.';}
+  finally{$('rrPasswordForm').reset();finish(ok);if(message)status.textContent=message;}
+ });
+ $('rrCancelPassword').addEventListener('click',async()=>{if(busy)return;setBusy(true);rrPasswordMode=false;rrPasswordLink=null;rrPasswordUser=null;$('rrPasswordForm').reset();$('rrPasswordForm').hidden=true;$('rrConfirmLink').hidden=false;$('rrPasswordSetup').hidden=true;try{await client.auth.signOut({scope:'local'});}finally{finish(true);}});
  entrar.addEventListener('click',async()=>{if(busy)return;setBusy(true);status.textContent='Redirecionando para o Google…';try{const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:portal}});if(error)throw error;}catch(e){finish();status.textContent='Não foi possível iniciar o login com Google.';}});
  sair.addEventListener('click',async()=>{if(busy)return;setBusy(true);++generation;savedForUser=null;rrFilterOwner=null;rrFilterValue='';reset();try{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;}catch(e){status.textContent='Não foi possível encerrar a sessão.';}finally{finish(true);}});
  $('enroll').addEventListener('click',async()=>{if(busy||enrollmentId||mfa.hidden||$('enroll').hidden)return;setBusy(true);$('mfaStatus').textContent='';try{const {data,error}=await client.auth.mfa.enroll({factorType:'totp',issuer:'RR Contabilidade',friendlyName:'RR '+new Date().toISOString()});if(error)throw error;enrollmentId=data.id;$('secret').textContent=data.totp.secret;const uri=data.totp.qr_code;if(typeof uri==='string'&&uri.startsWith('data:image/svg+xml')){$('qr').src=uri;$('qr').hidden=false;}$('setup').hidden=false;$('enroll').hidden=true;$('verify').hidden=false;}catch(e){$('mfaStatus').textContent='Não foi possível configurar o autenticador. Verifique se TOTP está habilitado no projeto.';}finally{finish();}});
@@ -1420,6 +1470,7 @@ async function init(){try{const {createClient}=await import('https://cdn.jsdeliv
  $('reloadAgenda').addEventListener('click',async()=>{if(busy||!documentUserId)return;const owner=documentUserId,current=generation;setBusy(true);try{await loadAgenda(owner,current);}finally{finish();}});
  rr5Bind();rr6Bind();rr7Bind();rrMessageBind();rrWorkspaceBind();rrPushBind();
  client.auth.onAuthStateChange((event,session)=>{
+  if(event==='PASSWORD_RECOVERY'&&!rrPasswordMode&&session?.user?.id){rrPasswordMode=true;rrPasswordUser=session.user.id;$('rrConfirmLink').hidden=true;$('rrPasswordForm').hidden=false;setTimeout(()=>render(),0);return;}
   if(rrPasswordMode)return;
    if(!['SIGNED_IN','SIGNED_OUT','USER_UPDATED','TOKEN_REFRESHED','MFA_CHALLENGE_VERIFIED'].includes(event))return;
   const key=getAdminSessionKey(session);
