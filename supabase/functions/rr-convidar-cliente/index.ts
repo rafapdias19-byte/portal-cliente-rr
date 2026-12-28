@@ -36,7 +36,7 @@ Deno.serve(async (req) => {
     const redirectTo = origin + "/";
     let result;
     if (account.data === "confirmada") {
-      result = await privileged.auth.resetPasswordForEmail(normalized,{redirectTo});
+      result = await privileged.auth.resetPasswordForEmail(normalized,{redirectTo: origin + '/index.html'});
     } else {
       result = await privileged.auth.admin.inviteUserByEmail(normalized,{redirectTo});
     }
