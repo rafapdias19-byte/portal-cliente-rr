@@ -439,12 +439,47 @@ function rr5Row(a,o,owner,company,current,target=$(rr5Ids(a).list)){
  state.className=o.situacao==='Vencida'?'rr-overdue':o.status==='Concluída'?'rr-paid':o.pagamento_informado?'rr-review':'';
  li.append(title,info,state);
  if(o.status==='Pendente'&&!o.data_pagamento){
+  if(a&&!o.pagamento_informado){
+   for(const [acao,label] of [['editar','Editar obrigação'],['baixar','Registrar pagamento']]){
+    const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=label;
+    b.addEventListener('click',()=>rr5Gestao(acao,o,owner,company,current));li.append(b);
+   }
+  }
   if(a&&o.pagamento_informado){const b=document.createElement('button');b.type='button';b.textContent='Confirmar pagamento';b.addEventListener('click',()=>{if(rr5Context(a,owner,company,current)&&window.confirm('Confirma a conferência do pagamento de '+o.titulo+'?'))rr5Action(a,'confirm',o);});li.append(b);}
   if(!a&&!o.pagamento_informado){const label=document.createElement('label'),input=document.createElement('input'),b=document.createElement('button'),t=rr5Today();
    input.type='date';input.max=t.year+'-'+t.month+'-'+t.day;label.textContent='Data do pagamento';label.append(input);b.type='button';b.textContent='Informar pagamento';
    b.addEventListener('click',()=>{if(!rr5Context(a,owner,company,current))return;if(!input.value||!input.checkValidity()){$(rr5Ids(a).status).textContent='Informe uma data de pagamento válida.';return;}if(window.confirm('Informar pagamento de '+o.titulo+' para conferência pela RR?'))rr5Action(a,'report',o,input.value);});li.append(label,b);}
  }
  target.append(li);
+}
+async function rr5Gestao(acao,o,owner,company,current){
+ if(busy||!rr5Context(true,owner,company,current)||o.empresa_id!==company)return;
+ const k=rr5Ids(true);let titulo=null,vencimento=null,valor=null,pagamento=null;
+ if(acao==='editar'){
+  titulo=window.prompt('Título da obrigação',o.titulo);if(titulo===null)return;
+  vencimento=window.prompt('Vencimento (AAAA-MM-DD)',o.vencimento);if(vencimento===null)return;
+  const raw=window.prompt('Valor (use ponto decimal; vazio se não informado)',o.valor??'');if(raw===null)return;
+  valor=raw.trim()===''?null:raw.trim().replace(',','.');
+  if(!titulo.trim()||titulo.trim().length>200||agendaDateKey(vencimento)===null||(valor!==null&&(!/^\d+(\.\d{1,2})?$/.test(valor)||!Number.isFinite(Number(valor))))){$(k.status).textContent='Confira título, data e valor.';return;}
+ }else if(acao==='baixar'){
+  const t=rr5Today(),today=t.year+'-'+t.month+'-'+t.day;
+  pagamento=window.prompt('Data do pagamento confirmado (AAAA-MM-DD)',today);if(pagamento===null)return;
+  if(agendaDateKey(pagamento)===null||pagamento>today){$(k.status).textContent='Confira a data de pagamento.';return;}
+ }else return;
+ const motivo=window.prompt('Motivo da alteração / referência da conferência');if(motivo===null)return;
+ if(motivo.trim().length<3||motivo.trim().length>500){$(k.status).textContent='Informe um motivo de 3 a 500 caracteres.';return;}
+ if(!window.confirm((acao==='baixar'?'Registrar pagamento já conferido de ':'Alterar ')+o.titulo+'?'))return;
+ setBusy(true);let saved=false;
+ try{
+  await ensureClientAdmin(owner);if(!rr5Context(true,owner,company,current))throw new Error('auth');
+  const {error}=await client.rpc('rr_gestao_obrigacao',{p_empresa:company,p_id:o.id,p_acao:acao,p_titulo_anterior:o.titulo,p_vencimento_anterior:o.vencimento,p_valor_anterior:o.valor,p_titulo:titulo?.trim()??null,p_vencimento:vencimento,p_valor:valor,p_pagamento:pagamento,p_motivo:motivo.trim()});
+  if(error)throw error;saved=true;
+  await rr5Load(true,owner,company,current);
+  if(rr5Context(false,owner,company,current))await rr5Load(false,owner,company,current);
+  if($('rr6Company').value===company){rr6Page=0;await rr6SafeLoad(owner,company,current);}
+  if(rr5Context(true,owner,company,current))$(k.status).textContent='Alteração registrada com sucesso.';
+ }catch(e){if(rr5Context(true,owner,company,current))$(k.status).textContent=saved?'Alteração registrada; atualize a lista.':'Alteração não confirmada. Confira a sessão, o registro e a disponibilidade da função.';
+ }finally{finish();}
 }
 async function rr5Load(a,owner,company,current){
  const {data,error}=await client.rpc('rr_f5_listar_obrigacoes',{p_empresa_id:company});
