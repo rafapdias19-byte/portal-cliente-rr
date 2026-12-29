@@ -1350,6 +1350,8 @@ async function render(){if(busy){pendingRender=true;return;}const current=++gene
   const {data:companies,error:ce}=await client.from('rr_empresas').select('id,nome,cnpj').order('nome').limit(100);if(current!==generation)return;if(ce){conta.hidden=true;document.body.classList.remove('rr-verified');mfa.hidden=false;status.textContent=savedForUser===user.id?'Cadastro confirmado, mas não foi possível atualizar a lista.':'Não foi possível consultar empresas.';return;}
   const {data:flags,error:flagsError}=await client.from('rr_empresas').select('id,ambiente_teste').in('id',companies.map(c=>c.id));if(current!==generation)return;
   const testFlags=new Map((flagsError?[]:flags||[]).map(c=>[c.id,c.ambiente_teste]));
+  const activity=companies.length?await client.from('rr_empresas').select('id,ativa').in('id',companies.map(c=>c.id)):{data:[],error:null};if(current!==generation)return;
+  const activityFlags=new Map((activity.error?[]:activity.data||[]).map(c=>[c.id,c.ativa]));
   for(const c of companies){$('rrCompanyFilter').append(new Option(c.nome,c.id));}if(rrScope&&!companies.some(c=>c.id===rrScope)){$('rrCompanyFilter').append(new Option('Empresa selecionada',rrScope));} $('rrCompanyFilter').value=rrScope;const visibleCompanies=rrScope?companies.filter(c=>c.id===rrScope):companies;for(const c of companies){const li=document.createElement('li'),b=document.createElement('button'),name=document.createElement('strong'),hint=document.createElement('span');b.type='button';name.textContent=c.nome;hint.textContent='Abrir empresa →';b.append(name,hint);b.addEventListener('click',()=>rrChooseCompany(c.id));li.append(b);
  const edit=document.createElement('button');edit.type='button';edit.className='secondary';edit.textContent='Editar cadastro';
  edit.addEventListener('click',async()=>{
@@ -1365,6 +1367,23 @@ async function render(){if(busy){pendingRender=true;return;}const current=++gene
    savedForUser=user.id;finish();await render();
   }catch(e){$('companyStatus').textContent='Não foi possível salvar a alteração. Confira o cadastro e a sessão.';finish();}
  });li.append(edit);
+ if(activityFlags.has(c.id)){
+  const active=activityFlags.get(c.id)===true;
+  const state=document.createElement('p');state.textContent=active?'Ativa':'Inativa — histórico preservado';li.append(state);
+  const toggle=document.createElement('button');toggle.type='button';toggle.className='secondary';toggle.textContent=active?'Inativar empresa':'Reativar empresa';
+  toggle.addEventListener('click',async()=>{
+   if(busy||activeUserId!==user.id||admin.hidden||current!==generation)return;
+   const motivo=window.prompt('Motivo da '+(active?'inativação':'reativação')+' (3 a 500 caracteres)');if(motivo===null||motivo.trim().length<3||motivo.trim().length>500)return;
+   if(!window.confirm((active?'Inativar':'Reativar')+' '+c.nome+'? O histórico será preservado.'))return;
+   setBusy(true);let saved=false;
+   try{await ensureClientAdmin(user.id);if(current!==generation)throw new Error('session');
+    const {error}=await client.rpc('rr_gestao_empresa_atividade',{p_id:c.id,p_ativa_anterior:active,p_ativa:!active,p_motivo:motivo.trim()});if(error)throw error;
+    saved=true;
+   }catch(e){$('companyStatus').textContent='Operação não confirmada. Confira a sessão e atualize a lista.';}
+   finally{finish();}
+   if(saved)await render();
+  });li.append(toggle);
+ }
  if(testFlags.has(c.id)){
   const marked=testFlags.get(c.id)===true;
   if(marked){const badge=document.createElement('p');badge.textContent='Empresa marcada como teste';li.append(badge);}
