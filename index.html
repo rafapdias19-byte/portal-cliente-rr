@@ -202,7 +202,12 @@ function rrPushBind(){
 }
 function rrWorkspaceBind(){
  $('rrBackCompanies').addEventListener('click',()=>rrChooseCompany(''));
- for(const b of $('rrWorkspaceNav').querySelectorAll('button[data-panel]'))b.addEventListener('click',()=>{if(!busy&&rrScope&&!conta.hidden)rrOpenModule(b.dataset.panel);});
+ for(const b of $('rrWorkspaceNav').querySelectorAll('button[data-panel]'))b.addEventListener('click',async()=>{
+  if(busy||!rrScope||conta.hidden)return;
+  const panel=b.dataset.panel;rrOpenModule(panel);
+  if(panel==='customerObligations'||panel==='obligationPanel'){await rr5Action(panel==='obligationPanel','list');return;}
+  if(panel==='customerAgenda'){const owner=documentUserId,current=generation;setBusy(true);try{await loadAgenda(owner,current);}finally{finish();}}
+ });
  $('rrMfaExit').addEventListener('click',()=>sair.click());
 }
 function rrMessageReset(){
@@ -427,7 +432,7 @@ function rr5Summary(a,rows){
  const el=$(rr5Ids(a).summary);el.replaceChildren();
  for(const [label,value] of values){const tile=document.createElement('div'),b=document.createElement('b');tile.className='tile';b.textContent=label;tile.append(b,document.createTextNode(String(value)));el.append(tile);}
 }
-function rr5Row(a,o,owner,company,current){
+function rr5Row(a,o,owner,company,current,target=$(rr5Ids(a).list)){
  const li=document.createElement('li'),title=document.createElement('strong'),info=document.createElement('p'),state=document.createElement('p');
  title.textContent=o.titulo;info.textContent=[o.categoria,o.competencia?'Competência: '+o.competencia.slice(0,7):'', 'Vencimento: '+rr5Date(o.vencimento),o.valor===null?'Valor não informado':rr5Money.format(Number(o.valor))].filter(Boolean).join(' · ');
  state.textContent=o.situacao+(o.data_pagamento?' · Pagamento confirmado em '+rr5Date(o.data_pagamento):o.pagamento_informado?' · Data informada: '+rr5Date(o.pagamento_informado):'');
@@ -439,13 +444,27 @@ function rr5Row(a,o,owner,company,current){
    input.type='date';input.max=t.year+'-'+t.month+'-'+t.day;label.textContent='Data do pagamento';label.append(input);b.type='button';b.textContent='Informar pagamento';
    b.addEventListener('click',()=>{if(!rr5Context(a,owner,company,current))return;if(!input.value||!input.checkValidity()){$(rr5Ids(a).status).textContent='Informe uma data de pagamento válida.';return;}if(window.confirm('Informar pagamento de '+o.titulo+' para conferência pela RR?'))rr5Action(a,'report',o,input.value);});li.append(label,b);}
  }
- $(rr5Ids(a).list).append(li);
+ target.append(li);
 }
 async function rr5Load(a,owner,company,current){
  const {data,error}=await client.rpc('rr_f5_listar_obrigacoes',{p_empresa_id:company});
  if(!rr5Context(a,owner,company,current))return false;
  if(error||!Array.isArray(data)||data.some(x=>x.empresa_id!==company))throw error||new Error('resultado');
- rr5Clear(a);rr5Summary(a,data);for(const o of data)rr5Row(a,o,owner,company,current);
+ rr5Clear(a);rr5Summary(a,data);
+ const groups=[
+  ['Próximos vencimentos / hoje',data.filter(o=>o.situacao==='A vencer'||o.situacao==='Vence hoje'),true],
+  ['Pendências vencidas',data.filter(o=>o.situacao==='Vencida'),false],
+  ['Aguardando conferência',data.filter(o=>o.situacao==='Aguardando conferência'),true],
+  ['Histórico de pagamentos',data.filter(o=>o.situacao==='Concluída'),false],
+  ['Outras obrigações',data.filter(o=>!['A vencer','Vence hoje','Vencida','Aguardando conferência','Concluída'].includes(o.situacao)),false]
+ ];
+ for(const [label,items,expanded] of groups){
+  if(!items.length)continue;
+  const li=document.createElement('li'),details=document.createElement('details'),summary=document.createElement('summary'),list=document.createElement('ul');
+  summary.textContent=label+' ('+items.length+')';details.open=expanded;list.style.listStyle='none';list.style.padding='0';
+  for(const o of items)rr5Row(a,o,owner,company,current,list);
+  details.append(summary,list);li.append(details);$(rr5Ids(a).list).append(li);
+ }
  $(rr5Ids(a).status).textContent=data.length?data.length+' obrigação(ões) consultada(s).':'Nenhuma obrigação cadastrada.';
  if(data.length>=1000)$(rr5Ids(a).status).textContent+=' A consulta pode estar limitada; os indicadores refletem somente os registros retornados.';
  rr5Sync();return true;
