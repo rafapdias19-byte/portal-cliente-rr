@@ -425,9 +425,9 @@ function rr5Context(a,owner,company,current){
 }
 function rr5Clear(a){const k=rr5Ids(a);$(k.list).replaceChildren();$(k.summary).replaceChildren();}
 function rr5Summary(a,rows){
- const open=rows.filter(x=>x.status!=='Concluída'),due=open.filter(x=>['A vencer','Vence hoje'].includes(x.situacao)).length,late=open.filter(x=>x.situacao==='Vencida').length,review=open.filter(x=>x.situacao==='Aguardando conferência').length;
+ const open=rows.filter(x=>x.status==='Pendente'),due=open.filter(x=>['A vencer','Vence hoje'].includes(x.situacao)).length,late=open.filter(x=>x.situacao==='Vencida').length,review=open.filter(x=>x.situacao==='Aguardando conferência').length;
  const unknown=open.filter(x=>x.valor===null||x.valor===undefined).length,total=open.reduce((n,x)=>n+(Number(x.valor)||0),0);
- const values=[['A vencer / hoje',due],['Vencidas',late],['Em conferência',review],['Concluídas',rows.length-open.length],['Em aberto (valores informados)',rr5Money.format(total)]];
+ const values=[['A vencer / hoje',due],['Vencidas',late],['Em conferência',review],['Concluídas',rows.filter(x=>x.status==='Concluída').length],['Canceladas / substituídas',rows.filter(x=>['Cancelada','Substituída'].includes(x.status)).length],['Em aberto (valores informados)',rr5Money.format(total)]];
  if(unknown)values.push(['Em aberto sem valor',unknown]);
  const el=$(rr5Ids(a).summary);el.replaceChildren();
  for(const [label,value] of values){const tile=document.createElement('div'),b=document.createElement('b');tile.className='tile';b.textContent=label;tile.append(b,document.createTextNode(String(value)));el.append(tile);}
@@ -440,7 +440,7 @@ function rr5Row(a,o,owner,company,current,target=$(rr5Ids(a).list)){
  li.append(title,info,state);
  if(o.status==='Pendente'&&!o.data_pagamento){
   if(a&&!o.pagamento_informado){
-   for(const [acao,label] of [['editar','Editar obrigação'],['baixar','Registrar pagamento']]){
+   for(const [acao,label] of [['editar','Editar obrigação'],['baixar','Registrar pagamento'],['cancelar','Cancelar lançamento'],...(o.situacao==='Vencida'?[['substituir','Substituir guia vencida']]:[])]){
     const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=label;
     b.addEventListener('click',()=>rr5Gestao(acao,o,owner,company,current));li.append(b);
    }
@@ -461,14 +461,21 @@ async function rr5Gestao(acao,o,owner,company,current){
   const raw=window.prompt('Valor (use ponto decimal; vazio se não informado)',o.valor??'');if(raw===null)return;
   valor=raw.trim()===''?null:raw.trim().replace(',','.');
   if(!titulo.trim()||titulo.trim().length>200||agendaDateKey(vencimento)===null||(valor!==null&&(!/^\d+(\.\d{1,2})?$/.test(valor)||!Number.isFinite(Number(valor))))){$(k.status).textContent='Confira título, data e valor.';return;}
+ }else if(acao==='substituir'){
+  const t=rr5Today(),today=t.year+'-'+t.month+'-'+t.day;
+  vencimento=window.prompt('Vencimento da nova guia já emitida (AAAA-MM-DD)',today);if(vencimento===null)return;
+  const raw=window.prompt('Valor da nova guia (vazio se não informado)',o.valor??'');if(raw===null)return;
+  valor=raw.trim()===''?null:raw.trim().replace(',','.');
+  if(agendaDateKey(vencimento)===null||vencimento<=o.vencimento||vencimento<today||(valor!==null&&(!/^\d+(\.\d{1,2})?$/.test(valor)||!Number.isFinite(Number(valor))))){$(k.status).textContent='Confira novo vencimento e valor.';return;}
  }else if(acao==='baixar'){
   const t=rr5Today(),today=t.year+'-'+t.month+'-'+t.day;
   pagamento=window.prompt('Data do pagamento confirmado (AAAA-MM-DD)',today);if(pagamento===null)return;
   if(agendaDateKey(pagamento)===null||pagamento>today){$(k.status).textContent='Confira a data de pagamento.';return;}
- }else return;
+ }else if(acao!=='cancelar')return;
  const motivo=window.prompt('Motivo da alteração / referência da conferência');if(motivo===null)return;
  if(motivo.trim().length<3||motivo.trim().length>500){$(k.status).textContent='Informe um motivo de 3 a 500 caracteres.';return;}
- if(!window.confirm((acao==='baixar'?'Registrar pagamento já conferido de ':'Alterar ')+o.titulo+'?'))return;
+ const mensagem={baixar:'Registrar pagamento já conferido de ',editar:'Alterar ',cancelar:'Cancelar somente o lançamento no portal (não cancela o débito fiscal): ',substituir:'Substituir o lançamento por guia já emitida (não emite nova guia): '};
+ if(!window.confirm(mensagem[acao]+o.titulo+'?'))return;
  setBusy(true);let saved=false;
  try{
   await ensureClientAdmin(owner);if(!rr5Context(true,owner,company,current))throw new Error('auth');
@@ -491,7 +498,8 @@ async function rr5Load(a,owner,company,current){
   ['Pendências vencidas',data.filter(o=>o.situacao==='Vencida'),false],
   ['Aguardando conferência',data.filter(o=>o.situacao==='Aguardando conferência'),true],
   ['Histórico de pagamentos',data.filter(o=>o.situacao==='Concluída'),false],
-  ['Outras obrigações',data.filter(o=>!['A vencer','Vence hoje','Vencida','Aguardando conferência','Concluída'].includes(o.situacao)),false]
+  ['Canceladas e substituídas',data.filter(o=>['Cancelada','Substituída'].includes(o.situacao)),false],
+  ['Outras obrigações',data.filter(o=>!['A vencer','Vence hoje','Vencida','Aguardando conferência','Concluída','Cancelada','Substituída'].includes(o.situacao)),false]
  ];
  for(const [label,items,expanded] of groups){
   if(!items.length)continue;
