@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - validacao-gestao-administrativa-rr
+      - validacao-integrada-rr-20261229
     paths:
       - 'index.html'
       - 'validacao/**'
