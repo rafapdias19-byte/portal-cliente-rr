@@ -1,7 +1,35 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "mkdir -p public && cp index.html public/index.html",
+  "buildCommand": "mkdir -p public/pwa && cp index.html manifest.webmanifest sw.js public/ && cp pwa/install.js pwa/icon-192.png pwa/icon-512.png public/pwa/",
   "outputDirectory": "public",
-  "installCommand": "echo 'Portal HTML: sem dependencias de build'"
+  "installCommand": "echo 'Portal HTML: sem dependencias de build'",
+  "headers": [
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        },
+        {
+          "key": "Content-Type",
+          "value": "application/javascript; charset=utf-8"
+        }
+      ]
+    },
+    {
+      "source": "/manifest.webmanifest",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/manifest+json; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    }
+  ]
 }

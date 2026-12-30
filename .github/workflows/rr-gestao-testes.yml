@@ -1,0 +1,43 @@
+name: RR - testes isolados de gestao
+on:
+  push:
+    branches:
+      - validacao-gestao-administrativa-rr
+    paths:
+      - 'index.html'
+      - 'validacao/**'
+      - '.github/workflows/rr-gestao-testes.yml'
+permissions:
+  contents: read
+jobs:
+  validacao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: rr_local_only
+          POSTGRES_DB: rr_gestao_teste_local
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d rr_gestao_teste_local"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Testes JavaScript sem banco
+        run: node validacao/teste-gestao-estatico.mjs
+      - name: Testes SQL com dados ficticios
+        env:
+          PGHOST: localhost
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGPASSWORD: rr_local_only
+          PGDATABASE: rr_gestao_teste_local
+        run: psql -X -v ON_ERROR_STOP=1 -f validacao/teste-gestao-sql-local.sql
