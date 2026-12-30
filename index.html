@@ -82,7 +82,7 @@ body:not(.rr-verified) #rrInstallPanel{display:none!important}
 <button id="rr8Print" type="button" hidden style="border:1px solid #b99a50">Imprimir / salvar relatório PDF</button>
 </section><div id="customerDocuments"><h3>Meus documentos publicados</h3><p id="publishedStatus" role="status"></p><ul id="publishedDocs"></ul><button id="reloadPublished" type="button" class="secondary">Atualizar documentos</button></div><div id="customerAgenda"><h3>Vencimentos dos documentos publicados</h3><p class="muted">Datas dos documentos publicados pelo escritório. Avisos no portal para vencimentos próximos (até 5 dias). Esta agenda não comprova pagamento; consulte as obrigações abaixo para acompanhar a conferência.</p><p id="agendaStatus" role="status" aria-live="polite"></p><ul id="agendaList"></ul><button id="reloadAgenda" type="button" class="secondary">Atualizar agenda</button></div><div id="customerObligations"><h3>Minhas obrigações — Fase 5</h3>
 <label for="myObligationCompany">Empresa</label><select id="myObligationCompany"><option value="">Selecione uma empresa</option></select>
-<div id="myObligationSummary" class="grid"></div><p id="myObligationStatus" role="status" aria-live="polite"></p>
+<div class="grid"><label>Competência <input type="month" id="myObligationFilterMonth"></label><label>Situação <select id="myObligationFilterStatus"><option value="">Todas</option><option>A vencer</option><option>Vence hoje</option><option>Vencida</option><option>Aguardando conferência</option><option>Concluída</option><option>Cancelada</option><option>Substituída</option><option>Sem vencimento</option></select></label><button type="button" class="secondary" id="myObligationFilterClear">Limpar filtros</button></div><p class="muted">Os totais e a lista refletem os filtros selecionados.</p><div id="myObligationSummary" class="grid"></div><p id="myObligationStatus" role="status" aria-live="polite"></p>
 <h4>Agenda de vencimentos e histórico</h4><ul id="myObligationList"></ul><button id="reloadMyObligations" class="secondary" type="button">Atualizar obrigações</button></div><p class="notice">Portal de atendimento da RR Contabilidade Administrativa. Proteja suas credenciais e consulte apenas informações das empresas às quais possui acesso autorizado.</p></section>
 <section id="mfa" hidden><h2>Verificação de segurança</h2><p>Confirme o código do seu aplicativo autenticador para acessar o Portal RR.</p><button id="enroll" type="button" hidden>Configurar autenticador</button><div id="setup" hidden><p>No Google Authenticator ou outro aplicativo TOTP, adicione uma conta por QR Code ou chave de configuração. Não compartilhe esta chave.</p><img id="qr" class="qr" alt="QR Code de configuração do autenticador" hidden><p>Chave manual: <code id="secret"></code></p></div><form id="verify" hidden><label id="factorLabel" hidden>Dispositivo<select id="factor"></select></label><label for="code">Código de 6 dígitos</label><input id="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"><button id="verifyButton" type="submit">Validar código</button></form><p id="mfaStatus" role="status" aria-live="polite"></p><button id="rrMfaExit" type="button" class="secondary">Sair da conta</button></section>
 <section id="admin" hidden><h2>Painel administrativo RR</h2><p>Segundo fator validado e autorização administrativa confirmada pelo banco.</p><div id="rrCompanyFilterPanel"><label for="rrCompanyFilter"><strong>Filtrar painel por empresa</strong></label><select id="rrCompanyFilter"><option value="">Todas as empresas</option></select><p class="muted">A seleção delimita as consultas e os cadastros por empresa. Use os botões de atualização de cada módulo para consultar seus dados.</p></div><div id="rrInboxPanel"><h3>Mensagens recebidas de clientes</h3><p id="rrInboxStatus" role="status" aria-live="polite"></p><ul id="rrInboxList"></ul><button id="rrInboxReload" type="button" class="secondary">Atualizar mensagens</button></div><div id="rrCompanyDirectory"><h3>Escolha a empresa</h3><p class="muted">Toque em uma empresa para abrir seus documentos, obrigações, informações e planejamento.</p><p id="adminStatus" role="status"></p><ul id="companyList"></ul>
@@ -119,7 +119,7 @@ body:not(.rr-verified) #rrInstallPanel{display:none!important}
 <label for="obligationDue">Vencimento</label><input id="obligationDue" type="date" required>
 <label for="obligationAmount">Valor (R$, opcional)</label><input id="obligationAmount" type="number" min="0" max="9999999999999.99" step="0.01" inputmode="decimal">
 <button id="saveObligation" type="submit">Cadastrar obrigação</button></form>
-<div id="obligationSummary" class="grid"></div><p id="obligationStatus" role="status" aria-live="polite"></p><h4>Agenda e conferência de pagamentos</h4><ul id="obligationList"></ul><button id="reloadObligations" class="secondary" type="button">Atualizar obrigações</button></div>
+<div class="grid"><label>Competência <input type="month" id="obligationFilterMonth"></label><label>Situação <select id="obligationFilterStatus"><option value="">Todas</option><option>A vencer</option><option>Vence hoje</option><option>Vencida</option><option>Aguardando conferência</option><option>Concluída</option><option>Cancelada</option><option>Substituída</option><option>Sem vencimento</option></select></label><button type="button" class="secondary" id="obligationFilterClear">Limpar filtros</button></div><p class="muted">Os totais e a lista refletem os filtros selecionados.</p><div id="obligationSummary" class="grid"></div><p id="obligationStatus" role="status" aria-live="polite"></p><h4>Agenda e conferência de pagamentos</h4><ul id="obligationList"></ul><button id="reloadObligations" class="secondary" type="button">Atualizar obrigações</button></div>
 <div class="grid"><div class="tile"><b>Empresas</b>Cadastro e consulta</div><div class="tile"><b>Clientes</b>Vinculação e consulta</div><div class="tile"><b>Documentos</b>Central de documentos</div><div class="tile"><b>Obrigações e vencimentos</b>Agenda e acompanhamento</div><div class="tile"><b>Notificações</b>Central de notificações</div><div class="tile"><b>DRE e indicadores</b>Consulta gerencial</div></div><p class="muted">Edição e exclusão de empresas ainda não estão disponíveis. Confira a empresa e os arquivos antes de publicar documentos.</p></section>
 </main><footer>RR Contabilidade Administrativa · Preparando sua empresa para o futuro!</footer>
 <script type="module">
@@ -407,17 +407,18 @@ async function documentAction(action,d){
 const rr5Money=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 function rr5Date(d){return d?d.split('-').reverse().join('/'):'Não informado';}
 function rr5Today(){return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).filter(p=>['year','month','day'].includes(p.type)).reduce((a,p)=>(a[p.type]=p.value,a),{});}
-function rr5Ids(a){return a?{select:'obligationCompany',list:'obligationList',status:'obligationStatus',summary:'obligationSummary',reload:'reloadObligations'}:{select:'myObligationCompany',list:'myObligationList',status:'myObligationStatus',summary:'myObligationSummary',reload:'reloadMyObligations'};}
+function rr5Ids(a){return a?{select:'obligationCompany',list:'obligationList',status:'obligationStatus',summary:'obligationSummary',reload:'reloadObligations',prefix:'obligation'}:{select:'myObligationCompany',list:'myObligationList',status:'myObligationStatus',summary:'myObligationSummary',reload:'reloadMyObligations',prefix:'myObligation'};}
 function rr5Sync(){
  for(const a of [true,false]){
   const k=rr5Ids(a),allowed=a?!!activeUserId&&!admin.hidden:!!documentUserId&&!conta.hidden,selected=allowed&&!!$(k.select).value;
   $(k.select).disabled=busy||!allowed;$(k.reload).disabled=busy||!selected;
+  for(const suffix of ['FilterMonth','FilterStatus','FilterClear'])$(k.prefix+suffix).disabled=busy||!selected;
   for(const n of $(k.list).querySelectorAll('button,input'))n.disabled=busy||!selected;
   if(a)for(const n of $('obligationForm').querySelectorAll('input,select,button'))n.disabled=busy||!selected;
  }
 }
 function rr5Reset(){
- for(const a of [true,false]){const k=rr5Ids(a);$(k.select).replaceChildren(new Option('Selecione uma empresa',''));$(k.list).replaceChildren();$(k.summary).replaceChildren();$(k.status).textContent='';}
+ for(const a of [true,false]){const k=rr5Ids(a);$(k.select).replaceChildren(new Option('Selecione uma empresa',''));$(k.list).replaceChildren();$(k.summary).replaceChildren();$(k.status).textContent='';$(k.prefix+'FilterMonth').value='';$(k.prefix+'FilterStatus').value='';}
  $('obligationForm').reset();rr5Sync();
 }
 function rr5Context(a,owner,company,current){
@@ -489,9 +490,11 @@ async function rr5Gestao(acao,o,owner,company,current){
  }finally{finish();}
 }
 async function rr5Load(a,owner,company,current){
- const {data,error}=await client.rpc('rr_f5_listar_obrigacoes',{p_empresa_id:company});
+ const {data:allRows,error}=await client.rpc('rr_f5_listar_obrigacoes',{p_empresa_id:company});
  if(!rr5Context(a,owner,company,current))return false;
- if(error||!Array.isArray(data)||data.some(x=>x.empresa_id!==company))throw error||new Error('resultado');
+ if(error||!Array.isArray(allRows)||allRows.some(x=>x.empresa_id!==company))throw error||new Error('resultado');
+ const k=rr5Ids(a),month=$(k.prefix+'FilterMonth').value,situation=$(k.prefix+'FilterStatus').value;
+ const data=allRows.filter(x=>(!month||String(x.competencia||'').slice(0,7)===month)&&(!situation||x.situacao===situation));
  rr5Clear(a);rr5Summary(a,data);
  const groups=[
   ['Próximos vencimentos / hoje',data.filter(o=>o.situacao==='A vencer'||o.situacao==='Vence hoje'),true],
@@ -508,8 +511,8 @@ async function rr5Load(a,owner,company,current){
   for(const o of items)rr5Row(a,o,owner,company,current,list);
   details.append(summary,list);li.append(details);$(rr5Ids(a).list).append(li);
  }
- $(rr5Ids(a).status).textContent=data.length?data.length+' obrigação(ões) consultada(s).':'Nenhuma obrigação cadastrada.';
- if(data.length>=1000)$(rr5Ids(a).status).textContent+=' A consulta pode estar limitada; os indicadores refletem somente os registros retornados.';
+ $(rr5Ids(a).status).textContent=data.length+' de '+allRows.length+' obrigação(ões) consultada(s).'+(!data.length?' Nenhum registro para os filtros selecionados.':'');
+ if(allRows.length>=1000)$(rr5Ids(a).status).textContent+=' A consulta pode estar limitada; os indicadores refletem somente os registros retornados.';
  rr5Sync();return true;
 }
 async function rr5Action(a,action,o,date){
@@ -539,7 +542,10 @@ async function rr5Action(a,action,o,date){
  finally{finish(refresh);}
 }
 function rr5Bind(){
- for(const a of [true,false]){const k=rr5Ids(a);$(k.select).addEventListener('change',()=>{rr5Clear(a);$(k.status).textContent='';if(a)$('obligationForm').reset();rr5Sync();if($(k.select).value)rr5Action(a,'list');});$(k.reload).addEventListener('click',()=>rr5Action(a,'list'));}
+ for(const a of [true,false]){const k=rr5Ids(a);$(k.select).addEventListener('change',()=>{rr5Clear(a);$(k.status).textContent='';if(a)$('obligationForm').reset();rr5Sync();if($(k.select).value)rr5Action(a,'list');});$(k.reload).addEventListener('click',()=>rr5Action(a,'list'));
+ for(const suffix of ['FilterMonth','FilterStatus'])$(k.prefix+suffix).addEventListener('change',()=>rr5Action(a,'list'));
+ $(k.prefix+'FilterClear').addEventListener('click',()=>{if(busy)return;$(k.prefix+'FilterMonth').value='';$(k.prefix+'FilterStatus').value='';rr5Action(a,'list');});
+ }
  $('obligationForm').addEventListener('submit',e=>{e.preventDefault();rr5Action(true,'create');});
 }
 const rr6PageSize=50;
