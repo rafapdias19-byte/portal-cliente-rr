@@ -91,7 +91,7 @@ grant execute on function public.rr_gestao_obrigacao(uuid,uuid,text,text,date,nu
 create or replace function public.rr_f5_listar_obrigacoes(p_empresa_id uuid)
 returns table(id uuid, empresa_id uuid, titulo text, categoria text, competencia date, vencimento date, valor numeric, status text, pagamento_informado date, data_pagamento date, situacao text)
 language sql stable set search_path=''
-as $
+as $$
 select o.id,o.empresa_id,o.titulo,o.categoria,o.competencia,o.vencimento,o.valor,o.status,o.pagamento_informado,o.data_pagamento,
  case when o.status in ('Concluída','Cancelada','Substituída') then o.status
  when o.pagamento_informado is not null then 'Aguardando conferência'
@@ -102,7 +102,7 @@ select o.id,o.empresa_id,o.titulo,o.categoria,o.competencia,o.vencimento,o.valor
 from public.rr_obrigacoes o where o.empresa_id=p_empresa_id
  and auth.uid() is not null and public.rr_acesso(o.empresa_id::text) is true
 order by o.vencimento nulls last,o.id;
-$;
+$$;
 commit;
 -- Substituição de registro no portal, não emissão ou cancelamento fiscal.
 -- Validar duplicidade e rollback, notificações pendentes já enfileiradas,
