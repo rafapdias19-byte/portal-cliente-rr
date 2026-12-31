@@ -4,6 +4,7 @@ on:
     branches:
       - validacao-gestao-administrativa-rr
       - validacao-integrada-rr-20261229
+      - validacao-dependencias-rr-20261231
     paths:
       - 'index.html'
       - 'validacao/**'
