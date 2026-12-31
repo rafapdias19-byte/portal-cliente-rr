@@ -1,0 +1,40 @@
+name: Validar gestão de empresas RR (isolado)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'validacao/**'
+      - 'index.html'
+      - '.github/workflows/rr-empresa-teste-ci.yml'
+  push:
+    branches: ['fix/marcacao-empresa-teste-20261231']
+permissions:
+  contents: read
+jobs:
+  sql-sintetico:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: rr_ci_descartavel
+          POSTGRES_DB: rr_gestao_teste_local
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Executar testes em PostgreSQL descartável
+        env:
+          PGPASSWORD: rr_ci_descartavel
+        run: psql -X -h 127.0.0.1 -U postgres -d rr_gestao_teste_local -v ON_ERROR_STOP=1 -f validacao/teste-gestao-sql-local.sql
+      - name: Validar interface com RPC simulado
+        run: node validacao/teste-gestao-interface.cjs
