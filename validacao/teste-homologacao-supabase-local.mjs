@@ -21,8 +21,29 @@ function sql(input){execFileSync('psql',['-X',db,'-v','ON_ERROR_STOP=1','-q'],{i
 async function api(p,{method='GET',token=key,apiKey=key,body,raw=false,expected}={}){
  const r=await fetch(base+p,{method,redirect:'error',headers:{apikey:apiKey,Authorization:'Bearer '+token,...(body!==undefined?{'Content-Type':raw?'text/plain':'application/json'}:{})},body:body===undefined?undefined:raw?body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
  if(expected!==undefined){assert.ok(expected.includes(r.status),'Status inesperado '+r.status);return;}
- assert.ok(r.ok,'API local falhou: '+p.split('?')[0]+' '+r.status);
+ if(!r.ok){
+  const detail=await r.json().catch(()=>null);
+  const code=typeof detail?.code==='string'?detail.code:undefined;
+  const error=new Error('API local falhou: '+p.split('?')[0]+' '+r.status+(code?' '+code:''));
+  error.status=r.status;error.code=code;error.apiMessage=detail?.message;
+  throw error;
+ }
  return raw?Buffer.from(await r.arrayBuffer()):r.status===204?null:r.json();
+}
+// Nunca considerar erro de transporte, cache ou outra exceção como bloqueio autorizado.
+async function rejeicaoRpc(action,status,code,message){
+ await assert.rejects(action,e=>e.status===status&&e.code===code&&e.apiMessage===message);
+}
+// O NOTIFY é assíncrono. Repetir apenas sondagens não destrutivas e apenas PGRST202.
+async function aguardarRpc(probe){
+ const deadline=Date.now()+15000;
+ for(;;){
+  try{return await probe();}
+  catch(e){
+   if(e.status!==404||e.code!=='PGRST202'||Date.now()>=deadline)throw e;
+   await new Promise(resolve=>setTimeout(resolve,250));
+  }
+ }
 }
 async function account(email){
  const user=await api('/auth/v1/admin/users',{method:'POST',token:service,apiKey:service,body:{email,password,email_confirm:true}});
@@ -140,11 +161,15 @@ const readEndpoint='/storage/v1/object/authenticated/rr-documentos/'+path;
 const payload={p_id:id,p_nome:nome,p_motivo:'Limpeza de fixture CI',p_confirmado:true,p_sha:result.sha256,p_snapshot:restored,p_falha:false};
 const rpc=(token,body=payload)=>api(endpoint,{method:'POST',token,body});
 const auditoria=()=>api('/rest/v1/rpc/rr_ci_auditoria',{method:'POST',token:a2,body:{}});
-for(const token of [admin.token,cliente.token,c2])await assert.rejects(rpc(token));
-await assert.rejects(rpc(a2,{...payload,p_id:real}));
-await assert.rejects(rpc(a2,{...payload,p_confirmado:false}));
-await assert.rejects(rpc(a2,{...payload,p_sha:''}));
-await assert.rejects(rpc(a2)); // arquivo ainda vinculado
+assert.deepEqual(await aguardarRpc(auditoria),[]);
+// Sondar a RPC de exclusão com confirmação falsa: nunca repetir uma exclusão válida.
+await rejeicaoRpc(()=>aguardarRpc(()=>rpc(a2,{...payload,p_confirmado:false})),400,'22023','Fixture ou confirmação inelegível');
+console.log('OK: RPCs de auditoria e exclusão disponíveis no cache PostgREST');
+for(const token of [admin.token,cliente.token,c2])await rejeicaoRpc(()=>rpc(token),403,'42501','Acesso negado');
+await rejeicaoRpc(()=>rpc(a2,{...payload,p_id:real}),400,'22023','Fixture ou confirmação inelegível');
+await rejeicaoRpc(()=>rpc(a2,{...payload,p_confirmado:false}),400,'22023','Fixture ou confirmação inelegível');
+await rejeicaoRpc(()=>rpc(a2,{...payload,p_sha:''}),400,'22023','Fixture ou confirmação inelegível');
+await rejeicaoRpc(()=>rpc(a2),400,'P0001','Arquivos ainda vinculados');
 assert.deepEqual(await api(readEndpoint,{token:a2,raw:true}),bytes);
 assert.equal((await auditoria()).length,0);
 console.log('OK: exclusão bloqueada sem MFA/admin, confirmação, hash, para outro cadastro e com arquivo vinculado');
@@ -166,7 +191,7 @@ async function verificarPreservacao(){
  assert.deepEqual(await api('/storage/v1/object/authenticated/rr-documentos/'+real+'/outro.txt',{token:a2,raw:true}),bytes);
 }
 await removerArquivo();
-await assert.rejects(rpc(a2,{...payload,p_falha:true}));
+await rejeicaoRpc(()=>rpc(a2,{...payload,p_falha:true}),400,'P0001','Falha intencional de homologação');
 assert.equal((await api('/rest/v1/rr_empresas?id=eq.'+id,{token:a2})).length,1);
 assert.equal((await api('/rest/v1/rr_documentos?empresa_id=eq.'+id,{token:a2})).length,1);
 assert.equal((await api('/rest/v1/rr_obrigacoes?empresa_id=eq.'+id,{token:a2})).length,1);
@@ -184,7 +209,8 @@ for(const t of tables)assert.equal((await api('/rest/v1/'+t+'?empresa_id=eq.'+id
 await assert.rejects(api(readEndpoint,{token:a2,raw:true}));
 const audit=await auditoria();
 assert.equal(audit.length,1);assert.equal(audit[0].id,id);assert.equal(audit[0].operador,admin.id);assert.equal(audit[0].sha256,result.sha256);assert.equal(audit[0].motivo,payload.p_motivo);
-await assert.rejects(rpc(a2));
+await rejeicaoRpc(()=>rpc(a2),400,'22023','Cadastro divergente');
+assert.deepEqual(await auditoria(),audit);
 await verificarPreservacao();
 assert.equal(createHash('sha256').update(await readFile(destino)).digest('hex'),result.sha256);
 console.log('OK: exclusão efetiva da fixture e arquivo, auditoria única, backup preservado e outra empresa intacta');
