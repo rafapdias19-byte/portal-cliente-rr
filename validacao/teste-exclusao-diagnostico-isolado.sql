@@ -2,7 +2,7 @@
 -- em uma instância nova de homologação, com ON_ERROR_STOP=1.
 -- Não executar no Supabase oficial.
 \set ON_ERROR_STOP on
-do $
+do $rr_guard$
 begin
  if current_database() <> 'rr_diagnostico_teste_local'
  or to_regclass('public.rr_empresas') is not null
@@ -12,7 +12,7 @@ begin
  end if;
  if not exists(select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
  if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
-end $;
+end $rr_guard$;
 create schema auth;
 create schema storage;
 create function auth.uid() returns uuid language sql stable as
