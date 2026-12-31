@@ -196,3 +196,49 @@ end $$;
 \echo OK: cenários SQL sintéticos passaram
 -- Esta fixture reduzida NÃO reproduz todo Supabase: Auth, Storage, entrega push,
 -- RPCs restantes, convites, fila, URLs assinadas e 12 fases exigem integração.
+
+
+-- Cobertura adicional: todas as referências diretas constatadas no catálogo real
+-- em 31/12/2026. Estruturas mínimas sintéticas, não uma cópia integral de produção.
+create table public.rr_comunicados(empresa_id uuid not null references public.rr_empresas(id));
+create table public.rr_convites(empresa_id uuid not null references public.rr_empresas(id) on delete cascade);
+create table public.rr_documentos(empresa_id uuid not null references public.rr_empresas(id) on delete restrict);
+create table public.rr_dre(empresa_id uuid not null references public.rr_empresas(id));
+create table public.rr_mensagens_clientes(empresa_id uuid not null references public.rr_empresas(id));
+create table public.rr_notificacoes_leituras(empresa_id uuid not null references public.rr_empresas(id) on delete cascade);
+create table public.rr_orcamentos(empresa_id uuid not null references public.rr_empresas(id));
+create table public.rr_planejamentos_tributarios(empresa_id uuid not null references public.rr_empresas(id));
+-- Cenário crítico: dependência criada DEPOIS da marcação como teste.
+-- O RPC deve recusar exclusão inclusive nas FKs com CASCADE.
+do $$
+declare t text; x uuid := '10000000-0000-0000-0000-000000000010';
+begin
+ foreach t in array array['rr_comunicados','rr_convites','rr_documentos','rr_dre',
+ 'rr_mensagens_clientes','rr_notificacoes_leituras','rr_orcamentos','rr_planejamentos_tributarios'] loop
+  insert into public.rr_empresas(id,nome,cnpj) values(x,'Fixture adicional',null);
+  perform public.rr_gestao_empresa_teste(x,'marcar_teste','Fixture adicional','Teste sintético');
+  execute format('insert into public.%I(empresa_id) values($1)',t) using x;
+  begin
+   perform public.rr_gestao_empresa_teste(x,'excluir_teste','Fixture adicional','Teste de dependência');
+   raise exception 'Exclusão indevida em %',t using errcode='XX001';
+  exception when raise_exception then
+   if sqlerrm not like '%registros vinculados%' then raise; end if;
+  end;
+  if not exists(select 1 from public.rr_empresas where id=x) then
+   raise exception 'Empresa removida indevidamente em %',t;
+  end if;
+  execute format('delete from public.%I where empresa_id=$1',t) using x;
+  perform public.rr_gestao_empresa_teste(x,'excluir_teste','Fixture adicional','Limpeza sintética');
+ end loop;
+ insert into public.rr_empresas(id,nome,cnpj) values(x,'Fixture storage',null);
+ perform public.rr_gestao_empresa_teste(x,'marcar_teste','Fixture storage','Teste sintético');
+ insert into storage.objects(bucket_id,name) values('rr-documentos',x::text||'/teste.pdf');
+ begin
+  perform public.rr_gestao_empresa_teste(x,'excluir_teste','Fixture storage','Teste arquivo');
+  raise exception 'Exclusão indevida com arquivo' using errcode='XX001';
+ exception when raise_exception then
+  if sqlerrm not like '%possui arquivos%' then raise; end if;
+ end;
+ if not exists(select 1 from public.rr_empresas where id=x) then raise exception 'Empresa com arquivo removida'; end if;
+end $$;
+\echo OK: dependências adicionais e armazenamento protegidos
