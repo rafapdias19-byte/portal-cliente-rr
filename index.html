@@ -1398,16 +1398,16 @@ async function render(){if(busy){pendingRender=true;return;}const current=++gene
    const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.textContent=label;
    btn.addEventListener('click',async()=>{
     if(busy||activeUserId!==user.id||admin.hidden||current!==generation)return;
-    const nome=window.prompt(label+': digite exatamente o nome da empresa para confirmar.');if(nome!==c.nome)return;
-    const motivo=window.prompt('Informe o motivo (mínimo de 3 caracteres).');if(motivo===null||motivo.trim().length<3||motivo.trim().length>500)return;
+    const nome=window.prompt(label+': digite exatamente o nome da empresa para confirmar.');if(nome===null)return;if(nome!==c.nome){window.alert('Nome diferente do cadastro. Digite exatamente: '+c.nome);return;}
+    const motivo=window.prompt('Informe o motivo (mínimo de 3 caracteres).');if(motivo===null)return;if(motivo.trim().length<3||motivo.trim().length>500){window.alert('Informe um motivo entre 3 e 500 caracteres.');return;}
     if(!window.confirm(label+' — '+c.nome+'? '+(acao==='excluir_teste'?'A exclusão é definitiva e será bloqueada caso existam registros vinculados.':'')))return;
     setBusy(true);let saved=false;
     try{await ensureClientAdmin(user.id);if(current!==generation)throw new Error('session');
      const {error}=await client.rpc('rr_gestao_empresa_teste',{p_id:c.id,p_acao:acao,p_nome_confirmado:nome,p_motivo:motivo.trim()});if(error)throw error;
      saved=true;if(acao==='excluir_teste'&&rrFilterValue===c.id){rrFilterValue='';rrFilterOwner=null;}
-    }catch(e){$('companyStatus').textContent=e.code==='42501'?'Acesso administrativo negado.':'Operação não confirmada. Confira o cadastro e eventuais registros vinculados.';}
+    }catch(e){const msg=e.code==='42501'?'Acesso administrativo negado. Confira sua autenticação.':acao==='excluir_teste'?'Exclusão não confirmada. Registros ou arquivos vinculados precisam ser preservados e revisados.':'Marcação não confirmada. Confira a sessão e o cadastro; se persistir, contate o suporte.';$('companyStatus').textContent=msg;window.alert(msg);}
     finally{finish();}
-    if(saved)await render();
+    if(saved){await render();window.alert(acao==='marcar_teste'?'Empresa marcada como teste.':acao==='desmarcar_teste'?'Marcação de teste removida.':'Empresa de teste excluída.');}
    });li.append(btn);
   }
  }
