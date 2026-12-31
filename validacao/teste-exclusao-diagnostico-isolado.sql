@@ -2,8 +2,17 @@
 -- em uma instância nova de homologação, com ON_ERROR_STOP=1.
 -- Não executar no Supabase oficial.
 \set ON_ERROR_STOP on
-create role anon nologin;
-create role authenticated nologin;
+do $
+begin
+ if current_database() <> 'rr_diagnostico_teste_local'
+ or to_regclass('public.rr_empresas') is not null
+ or to_regnamespace('auth') is not null
+ or to_regnamespace('storage') is not null then
+  raise exception 'Use somente banco novo descartável rr_diagnostico_teste_local';
+ end if;
+ if not exists(select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
+ if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
+end $;
 create schema auth;
 create schema storage;
 create function auth.uid() returns uuid language sql stable as
