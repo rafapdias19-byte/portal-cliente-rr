@@ -176,11 +176,18 @@ select public.rr_gestao_empresa_teste('10000000-0000-0000-0000-000000000003','ma
 select public.rr_gestao_empresa_teste('10000000-0000-0000-0000-000000000003','excluir_teste','Teste vazio','Exclusão fictícia');
 do $$ begin
  if exists(select 1 from public.rr_empresas where id='10000000-0000-0000-0000-000000000003') then raise exception 'Exclusão não efetivada'; end if;
+ perform public.rr_gestao_empresa_teste('10000000-0000-0000-0000-000000000001','marcar_teste','Empresa A','Com vínculos');
+ if not exists(select 1 from public.rr_empresas where id='10000000-0000-0000-0000-000000000001' and ambiente_teste) then
+  raise exception 'Marcação com vínculos falhou';
+ end if;
  begin
-  perform public.rr_gestao_empresa_teste('10000000-0000-0000-0000-000000000001','marcar_teste','Empresa A','Com vínculos');
-  raise exception 'Empresa vinculada foi marcada indevidamente' using errcode='XX001';
+  perform public.rr_gestao_empresa_teste('10000000-0000-0000-0000-000000000001','excluir_teste','Empresa A','Com vínculos');
+  raise exception 'Empresa vinculada excluída indevidamente' using errcode='XX001';
  exception when raise_exception then null;
  end;
+ if not exists(select 1 from public.rr_vinculos where empresa_id='10000000-0000-0000-0000-000000000001') then
+  raise exception 'Vínculo não preservado';
+ end if;
  begin
   perform public.rr_gestao_empresa_teste('10000000-0000-0000-0000-000000000004','marcar_teste','Cadastro protegido','Com CNPJ');
   raise exception 'Empresa com CNPJ foi marcada indevidamente' using errcode='XX001';
@@ -190,7 +197,7 @@ end $$;
 reset role;
 do $$ begin
  if (select count(*) from rr_gestao_privada.empresas_atividade_auditoria)<>2
- or (select count(*) from rr_gestao_privada.empresas_auditoria)<>2
+ or (select count(*) from rr_gestao_privada.empresas_auditoria)<>3
  or (select count(*) from rr_gestao_privada.obrigacoes_auditoria)<>1 then raise exception 'Auditoria incompleta'; end if;
 end $$;
 \echo OK: cenários SQL sintéticos passaram
