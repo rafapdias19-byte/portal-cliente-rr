@@ -36,6 +36,10 @@ begin
    update public.rr_empresas set ambiente_teste=false where id=p_id;
  elsif p_acao in ('marcar_teste','excluir_teste') then
    if v.cnpj is not null then raise exception 'Empresas com CNPJ nao podem ser excluidas por este fluxo'; end if;
+   if p_acao='marcar_teste' then
+     update public.rr_empresas set ambiente_teste=true where id=p_id;
+   else
+   if v.ambiente_teste is not true then raise exception 'Marque explicitamente como teste antes de excluir'; end if;
    -- Verificar todas as FKs, inclusive as que fariam CASCADE.
    -- Falhar de forma segura para chaves compostas ou referências não previstas.
    for v_dep in
@@ -51,13 +55,10 @@ begin
        into v_existe using p_id;
      if v_existe then raise exception 'Empresa possui registros vinculados; exclusao bloqueada'; end if;
    end loop;
+   lock table storage.objects in share mode nowait;
    if exists(select 1 from storage.objects where bucket_id='rr-documentos' and pg_catalog.split_part(name,'/',1)=p_id::text) then
      raise exception 'Empresa possui arquivos; exclusao bloqueada';
    end if;
-   if p_acao='marcar_teste' then
-     update public.rr_empresas set ambiente_teste=true where id=p_id;
-   else
-     if v.ambiente_teste is not true then raise exception 'Marque explicitamente como teste antes de excluir'; end if;
      delete from public.rr_empresas where id=p_id and ambiente_teste and cnpj is null;
      if not found then raise exception 'Exclusao nao confirmada'; end if;
    end if;
@@ -71,7 +72,7 @@ revoke all on function public.rr_gestao_empresa_teste(uuid,text,text,text) from 
 grant execute on function public.rr_gestao_empresa_teste(uuid,text,text,text) to authenticated;
 commit;
 -- Testes obrigatórios: AAL1 e cliente negados, empresa com CNPJ negada,
--- empresa sem marca negada, dependências e arquivos negados, cadastro vazio
--- marcado permitido, auditoria e rollback atômicos.
+-- empresa sem marca negada para exclusão, dependências e arquivos bloqueiam
+-- somente exclusão; marcação permitida com vínculos, auditoria e rollback atômicos.
 -- Revisar referências sem FK, uploads em andamento e rotinas de convite/push
 -- antes de liberar a exclusão. Nenhum registro real é removido nesta proposta.
