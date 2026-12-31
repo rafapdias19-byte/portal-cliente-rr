@@ -31,5 +31,10 @@
         }
       ]
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "validacao-exclusao-segura-empresas-teste": false
+    }
+  }
 }

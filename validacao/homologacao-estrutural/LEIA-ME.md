@@ -1,0 +1,2 @@
+# Homologação estrutural preliminar
+Réplica das 13 tabelas do catálogo oficial (colunas, restrições, FKs, RLS habilitado), com Auth fictício e defaults Auth omitidos. Sem índices independentes, políticas reais, funções, triggers, grants, Storage ou Edge Functions. Exclusivamente PostgreSQL 17 descartável, fixtures sintéticas e rollback. Não autoriza produção. Rotina de teste estrutural, não RPC real. Os testes anteriores de Supabase local permanecem separados. Não representa homologação completa das fases 1–12.
