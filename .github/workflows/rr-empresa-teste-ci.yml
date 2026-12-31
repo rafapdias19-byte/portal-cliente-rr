@@ -36,3 +36,5 @@ jobs:
         env:
           PGPASSWORD: rr_ci_descartavel
         run: psql -X -h 127.0.0.1 -U postgres -d rr_gestao_teste_local -v ON_ERROR_STOP=1 -f validacao/teste-gestao-sql-local.sql
+      - name: Validar interface com RPC simulado
+        run: node validacao/teste-gestao-interface.cjs
