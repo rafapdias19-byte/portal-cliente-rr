@@ -48,3 +48,5 @@ jobs:
         run: python3 validacao/teste-backup-ficticio.py
       - name: Validar protótipo de exclusão completa com dados fictícios
         run: python3 validacao/teste-fluxo-exclusao-completa-ficticio.py
+      - name: Validar integração de backup local com API simulada
+        run: node --test validacao/teste-backup-supabase-local.mjs
