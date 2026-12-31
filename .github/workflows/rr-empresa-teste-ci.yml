@@ -50,3 +50,38 @@ jobs:
         run: python3 validacao/teste-fluxo-exclusao-completa-ficticio.py
       - name: Validar integração de backup local com API simulada
         run: node --test validacao/teste-backup-supabase-local.mjs
+  homologacao-supabase-local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: sql-sintetico
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.75.0
+      - name: Iniciar Supabase descartável sem vínculo remoto
+        shell: bash
+        run: |
+          set -eu
+          umask 077
+          mkdir "$RUNNER_TEMP/rr-supabase-local"
+          cd "$RUNNER_TEMP/rr-supabase-local"
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD
+          supabase init
+          supabase start > "$RUNNER_TEMP/rr-supabase-start.log" 2>&1
+          supabase status -o json > "$RUNNER_TEMP/rr-supabase-status.json"
+      - name: Validar Auth MFA, PostgREST e Storage locais com dados fictícios
+        env:
+          RR_LOCAL_STATUS: ${{ runner.temp }}/rr-supabase-status.json
+        run: node validacao/teste-homologacao-supabase-local.mjs
+      - name: Encerrar ambiente local descartável
+        if: always()
+        shell: bash
+        run: |
+          if [ -d "$RUNNER_TEMP/rr-supabase-local" ]; then
+            cd "$RUNNER_TEMP/rr-supabase-local"
+            supabase stop --no-backup > /dev/null 2>&1 || true
+          fi
+          rm -f "$RUNNER_TEMP/rr-supabase-status.json" "$RUNNER_TEMP/rr-supabase-start.log"
