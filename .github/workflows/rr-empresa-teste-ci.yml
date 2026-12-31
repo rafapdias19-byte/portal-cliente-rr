@@ -70,6 +70,25 @@ jobs:
           cd "$RUNNER_TEMP/rr-supabase-local"
           unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD
           supabase init
+          # A CLI 2.75.0 gera TOTP desabilitado por padrão. Ativar somente no config descartável.
+          python3 - <<'PY'
+          import pathlib, re, tomllib
+          p = pathlib.Path("supabase/config.toml")
+          s = p.read_text()
+          pattern = r"(?m)(^\[auth\.mfa\.totp\]\s*\n)([^\[]*)"
+          def enable(m):
+              block = m.group(2)
+              for k in ("enroll_enabled", "verify_enabled"):
+                  block, n = re.subn(r"(?m)^" + k + r"\s*=\s*(?:true|false)\s*$", k + " = true", block)
+                  assert n == 1, "Config TOTP inesperado"
+              return m.group(1) + block
+          s, n = re.subn(pattern, enable, s)
+          assert n == 1, "Seção TOTP ausente"
+          cfg = tomllib.loads(s)["auth"]["mfa"]["totp"]
+          assert cfg["enroll_enabled"] is True and cfg["verify_enabled"] is True
+          p.write_text(s)
+          print("OK: cadastro e verificação TOTP habilitados no ambiente descartável")
+          PY
           supabase start > "$RUNNER_TEMP/rr-supabase-start.log" 2>&1
           supabase status -o json > "$RUNNER_TEMP/rr-supabase-status.json"
       - name: Validar Auth MFA, PostgREST e Storage locais com dados fictícios
