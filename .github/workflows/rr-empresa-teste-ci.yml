@@ -38,3 +38,11 @@ jobs:
         run: psql -X -h 127.0.0.1 -U postgres -d rr_gestao_teste_local -v ON_ERROR_STOP=1 -f validacao/teste-gestao-sql-local.sql
       - name: Validar interface com RPC simulado
         run: node validacao/teste-gestao-interface.cjs
+      - name: Validar novo diagnóstico em banco descartável
+        env:
+          PGPASSWORD: rr_ci_descartavel
+        run: |
+          createdb -h 127.0.0.1 -U postgres rr_diagnostico_teste_local
+          psql -X -h 127.0.0.1 -U postgres -d rr_diagnostico_teste_local -v ON_ERROR_STOP=1 -f validacao/teste-exclusao-diagnostico-isolado.sql
+      - name: Validar integridade do backup fictício
+        run: python3 validacao/teste-backup-ficticio.py
