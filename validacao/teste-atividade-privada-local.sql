@@ -40,18 +40,18 @@ alter function public.rr_convite_preparar(uuid,text,text) set schema rr_convites
 alter function public.rr_convite_conta(uuid) set schema rr_convites_priv;
 alter function public.rr_convite_aceitar() set schema rr_convites_priv;
 alter function public.rr_convite_revogar(uuid,uuid) set schema rr_convites_priv;
-create function public.rr_convite_preparar(p_empresa uuid,p_nome text,p_email text) returns uuid language sql set search_path='' as $select rr_convites_priv.rr_convite_preparar(p_empresa,p_nome,p_email)$;
-create function public.rr_convite_conta(p_id uuid) returns text language sql set search_path='' as $select rr_convites_priv.rr_convite_conta(p_id)$;
-create function public.rr_convite_aceitar() returns integer language sql set search_path='' as $select rr_convites_priv.rr_convite_aceitar()$;
-create function public.rr_convite_revogar(p_id uuid,p_empresa uuid) returns boolean language sql set search_path='' as $select rr_convites_priv.rr_convite_revogar(p_id,p_empresa)$;
+create function public.rr_convite_preparar(p_empresa uuid,p_nome text,p_email text) returns uuid language sql set search_path='' as $wrapper$select rr_convites_priv.rr_convite_preparar(p_empresa,p_nome,p_email)$wrapper$;
+create function public.rr_convite_conta(p_id uuid) returns text language sql set search_path='' as $wrapper$select rr_convites_priv.rr_convite_conta(p_id)$wrapper$;
+create function public.rr_convite_aceitar() returns integer language sql set search_path='' as $wrapper$select rr_convites_priv.rr_convite_aceitar()$wrapper$;
+create function public.rr_convite_revogar(p_id uuid,p_empresa uuid) returns boolean language sql set search_path='' as $wrapper$select rr_convites_priv.rr_convite_revogar(p_id,p_empresa)$wrapper$;
 revoke all on function public.rr_convite_preparar(uuid,text,text),public.rr_convite_conta(uuid),public.rr_convite_aceitar(),public.rr_convite_revogar(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.rr_convite_preparar(uuid,text,text),public.rr_convite_conta(uuid),public.rr_convite_aceitar(),public.rr_convite_revogar(uuid,uuid) to authenticated,service_role;
 \ir rr-atividade-convites-privados-proposta.sql
-do $ begin
+do $checks$ begin
  if (select prosecdef from pg_proc where oid='public.rr_convite_aceitar()'::regprocedure) then raise exception 'Wrapper elevado'; end if;
  if not (select prosecdef from pg_proc where oid='rr_convites_priv.rr_convite_aceitar()'::regprocedure) then raise exception 'Implementacao privada incorreta'; end if;
  if has_function_privilege('anon','public.rr_convite_aceitar()','execute') or has_function_privilege('anon','rr_convites_priv.rr_convite_aceitar()','execute') then raise exception 'Anon autorizado'; end if;
-end $;
+end $checks$;
 \ir rr-atividade-push-atualizacao-proposta.sql
 insert into auth.users values
  ('00000000-0000-0000-0000-000000000001','admin@example.invalid',now(),'fixture'),
