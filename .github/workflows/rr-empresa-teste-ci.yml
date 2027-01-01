@@ -7,7 +7,7 @@ on:
       - 'index.html'
       - '.github/workflows/rr-empresa-teste-ci.yml'
   push:
-    branches: ['fix/marcacao-empresa-teste-20261231']
+    branches: ['fix/marcacao-empresa-teste-20261231', 'validacao-integrada-atividade-20270101']
 permissions:
   contents: read
 jobs:
