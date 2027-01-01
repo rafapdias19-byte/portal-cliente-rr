@@ -35,7 +35,8 @@
   "git": {
     "deploymentEnabled": {
       "validacao-exclusao-segura-empresas-teste": false,
-      "validacao-integrada-atividade-20270101": false
+      "validacao-integrada-atividade-20270101": false,
+      "fix/alertas-cliente-20270101": false
     }
   }
 }

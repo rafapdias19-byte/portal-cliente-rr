@@ -185,7 +185,7 @@ function rrPushBind(){
    const result=await client.from('rr_push_dispositivos').upsert({endpoint:json.endpoint,user_id:owner,p256dh:json.keys.p256dh,auth:json.keys.auth,atualizado_em:new Date().toISOString()},{onConflict:'endpoint'});
    if(result.error)throw result.error;
    if(generation===current)$('rrPushStatus').textContent='Alertas ativados neste aparelho.';
-  }catch(e){if(created&&sub)await sub.unsubscribe().catch(()=>{});if(generation===current)$('rrPushStatus').textContent=e.message==='permission'?'Permissão de notificações não concedida.':'Não foi possível ativar os alertas. Tente novamente.';}
+  }catch(e){if(created&&sub)await sub.unsubscribe().catch(()=>{});if(generation===current)$('rrPushStatus').textContent=e.message==='permission'?'Permissão de notificações não concedida.':e.code==='42501'?'Cadastro do dispositivo não autorizado. Confirme seu vínculo com a RR.':e.message==='worker'?'O serviço de alertas ainda não está pronto. Reabra o portal e tente novamente.':e.message==='session'?'Sessão ou vínculo indisponível. Entre novamente no portal.':'Não foi possível ativar os alertas. Tente novamente.';}
   finally{rrPushBusy=false;$('rrPushEnable').disabled=$('rrPushDisable').disabled=false;}
  });
  $('rrPushDisable').addEventListener('click',async()=>{

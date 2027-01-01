@@ -7,7 +7,7 @@ on:
       - 'index.html'
       - '.github/workflows/rr-empresa-teste-ci.yml'
   push:
-    branches: ['fix/marcacao-empresa-teste-20261231', 'validacao-integrada-atividade-20270101']
+    branches: ['fix/marcacao-empresa-teste-20261231', 'validacao-integrada-atividade-20270101', 'fix/alertas-cliente-20270101']
 permissions:
   contents: read
 jobs:
@@ -48,6 +48,12 @@ jobs:
         run: |
           createdb -h 127.0.0.1 -U postgres rr_atividade_privada_local
           psql -X -h 127.0.0.1 -U postgres -d rr_atividade_privada_local -v ON_ERROR_STOP=1 -f validacao/teste-atividade-privada-local.sql
+      - name: Validar cadastro push AAL1 e isolamento em banco descartável
+        env:
+          PGPASSWORD: rr_ci_descartavel
+        run: |
+          createdb -h 127.0.0.1 -U postgres rr_push_cliente_local
+          psql -X -h 127.0.0.1 -U postgres -d rr_push_cliente_local -v ON_ERROR_STOP=1 -f validacao/teste-push-cliente-local.sql
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
