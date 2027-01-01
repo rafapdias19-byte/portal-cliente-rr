@@ -7,7 +7,7 @@ on:
       - 'index.html'
       - '.github/workflows/rr-empresa-teste-ci.yml'
   push:
-    branches: ['fix/marcacao-empresa-teste-20261231']
+    branches: ['fix/marcacao-empresa-teste-20261231', 'validacao-integrada-atividade-20270101', 'fix/alertas-cliente-20270101', 'consolidacao-segura-20270101']
 permissions:
   contents: read
 jobs:
@@ -36,6 +36,29 @@ jobs:
         env:
           PGPASSWORD: rr_ci_descartavel
         run: psql -X -h 127.0.0.1 -U postgres -d rr_gestao_teste_local -v ON_ERROR_STOP=1 -f validacao/teste-gestao-sql-local.sql
+      - name: Validar convites e fila de atividade em banco descartável
+        env:
+          PGPASSWORD: rr_ci_descartavel
+        run: |
+          createdb -h 127.0.0.1 -U postgres rr_atividade_canais_local
+          psql -X -h 127.0.0.1 -U postgres -d rr_atividade_canais_local -v ON_ERROR_STOP=1 -f validacao/teste-atividade-canais-local.sql
+      - name: Validar arquitetura privada de convites em banco descartável
+        env:
+          PGPASSWORD: rr_ci_descartavel
+        run: |
+          createdb -h 127.0.0.1 -U postgres rr_atividade_privada_local
+          psql -X -h 127.0.0.1 -U postgres -d rr_atividade_privada_local -v ON_ERROR_STOP=1 -f validacao/teste-atividade-privada-local.sql
+      - name: Validar cadastro push AAL1 e isolamento em banco descartável
+        env:
+          PGPASSWORD: rr_ci_descartavel
+        run: |
+          createdb -h 127.0.0.1 -U postgres rr_push_cliente_local
+          psql -X -h 127.0.0.1 -U postgres -d rr_push_cliente_local -v ON_ERROR_STOP=1 -f validacao/teste-push-cliente-local.sql
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Testar candidato de Edge push com rede simulada
+        run: node --experimental-strip-types --test validacao/teste-rr-push-atividade.mjs
       - name: Validar interface com RPC simulado
         run: node validacao/teste-gestao-interface.cjs
       - name: Validar novo diagnóstico em banco descartável

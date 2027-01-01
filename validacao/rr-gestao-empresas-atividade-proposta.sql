@@ -1,6 +1,7 @@
 -- PROPOSTA: testar em banco isolado. Não executar em produção automaticamente.
 begin;
 alter table public.rr_empresas add column if not exists ativa boolean not null default true;
+alter table public.rr_empresas add column if not exists atividade_alterada_em timestamptz;
 create schema if not exists rr_gestao_privada;
 revoke all on schema rr_gestao_privada from public, anon, authenticated;
 create table if not exists rr_gestao_privada.empresas_atividade_auditoria (
@@ -14,11 +15,11 @@ revoke all on table rr_gestao_privada.empresas_atividade_auditoria from public, 
 -- Preserva acesso administrativo ao histórico e bloqueia cliente de empresa inativa.
 create or replace function public.rr_acesso(empresa text)
 returns boolean language sql stable security definer set search_path=''
-as $$
+as $rr$
  select exists(select 1 from public.rr_empresas e where e.id::text=empresa
  and (public.rr_admin() or (e.ativa and exists(select 1 from public.rr_vinculos v
  where v.empresa_id=e.id and v.user_id=(select auth.uid())))))
-$$;
+$rr$;
 -- Políticas que consultam rr_vinculos diretamente também devem perder o vínculo
 -- visível para clientes de empresas inativas. O vínculo físico é preservado.
 drop policy if exists rr_vinculo_empresa_ativa on public.rr_vinculos;
@@ -29,7 +30,7 @@ using (public.rr_acesso(empresa_id::text));
 create or replace function public.rr_gestao_empresa_atividade(
  p_id uuid, p_ativa_anterior boolean, p_ativa boolean, p_motivo text
 ) returns void language plpgsql security definer set search_path=''
-as $$
+as $rr$
 declare v_antes boolean; v_motivo text:=pg_catalog.btrim(p_motivo);
 begin
  if auth.uid() is null or (auth.jwt()->>'aal') is distinct from 'aal2'
@@ -44,11 +45,11 @@ begin
  if not found or v_antes is distinct from p_ativa_anterior then
   raise exception 'Cadastro indisponivel ou alterado';
  end if;
- update public.rr_empresas set ativa=p_ativa where id=p_id;
+ update public.rr_empresas set ativa=p_ativa, atividade_alterada_em=clock_timestamp() where id=p_id;
  insert into rr_gestao_privada.empresas_atividade_auditoria
  (empresa_id,autor,antes,depois,motivo) values(p_id,auth.uid(),v_antes,p_ativa,v_motivo);
 end;
-$$;
+$rr$;
 revoke all on function public.rr_gestao_empresa_atividade(uuid,boolean,boolean,text) from public, anon, authenticated;
 grant execute on function public.rr_gestao_empresa_atividade(uuid,boolean,boolean,text) to authenticated;
 commit;
