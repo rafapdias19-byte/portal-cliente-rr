@@ -49,6 +49,10 @@ $$;
 create function public.rr_acesso(empresa text) returns boolean language sql stable security definer set search_path='' as $$
  select exists(select 1 from public.rr_empresas e where e.id::text=empresa and (public.rr_admin() or exists(select 1 from public.rr_vinculos v where v.empresa_id=e.id and v.user_id=auth.uid())))
 $$;
+-- Reproduz a politica rr_admin_self do banco oficial, sem expor outros administradores.
+alter table public.rr_admins enable row level security;
+grant select on public.rr_admins to authenticated;
+create policy rr_admin_self on public.rr_admins for select to authenticated using(user_id=auth.uid());
 alter table public.rr_empresas enable row level security;
 alter table public.rr_vinculos enable row level security;
 alter table public.rr_obrigacoes enable row level security;
