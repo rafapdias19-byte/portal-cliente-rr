@@ -38,3 +38,96 @@ jobs:
         run: psql -X -h 127.0.0.1 -U postgres -d rr_gestao_teste_local -v ON_ERROR_STOP=1 -f validacao/teste-gestao-sql-local.sql
       - name: Validar interface com RPC simulado
         run: node validacao/teste-gestao-interface.cjs
+      - name: Validar novo diagnóstico em banco descartável
+        env:
+          PGPASSWORD: rr_ci_descartavel
+        run: |
+          createdb -h 127.0.0.1 -U postgres rr_diagnostico_teste_local
+          psql -X -h 127.0.0.1 -U postgres -d rr_diagnostico_teste_local -v ON_ERROR_STOP=1 -f validacao/teste-exclusao-diagnostico-isolado.sql
+      - name: Validar integridade do backup fictício
+        run: python3 validacao/teste-backup-ficticio.py
+      - name: Validar protótipo de exclusão completa com dados fictícios
+        run: python3 validacao/teste-fluxo-exclusao-completa-ficticio.py
+      - name: Validar integração de backup local com API simulada
+        run: node --test validacao/teste-backup-supabase-local.mjs
+  homologacao-supabase-local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: sql-sintetico
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.75.0
+      - name: Iniciar Supabase descartável sem vínculo remoto
+        shell: bash
+        run: |
+          set -eu
+          umask 077
+          mkdir "$RUNNER_TEMP/rr-supabase-local"
+          cd "$RUNNER_TEMP/rr-supabase-local"
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD
+          supabase init
+          # A CLI 2.75.0 gera TOTP desabilitado por padrão. Ativar somente no config descartável.
+          python3 - <<'PY'
+          import pathlib, re, tomllib
+          p = pathlib.Path("supabase/config.toml")
+          s = p.read_text()
+          pattern = r"(?m)(^\[auth\.mfa\.totp\]\s*\n)([^\[]*)"
+          def enable(m):
+              block = m.group(2)
+              for k in ("enroll_enabled", "verify_enabled"):
+                  block, n = re.subn(r"(?m)^" + k + r"\s*=\s*(?:true|false)\s*$", k + " = true", block)
+                  assert n == 1, "Config TOTP inesperado"
+              return m.group(1) + block
+          s, n = re.subn(pattern, enable, s)
+          assert n == 1, "Seção TOTP ausente"
+          cfg = tomllib.loads(s)["auth"]["mfa"]["totp"]
+          assert cfg["enroll_enabled"] is True and cfg["verify_enabled"] is True
+          p.write_text(s)
+          print("OK: cadastro e verificação TOTP habilitados no ambiente descartável")
+          PY
+          supabase start > "$RUNNER_TEMP/rr-supabase-start.log" 2>&1
+          supabase status -o json > "$RUNNER_TEMP/rr-supabase-status.json"
+      - name: Validar Auth MFA, PostgREST e Storage locais com dados fictícios
+        env:
+          RR_LOCAL_STATUS: ${{ runner.temp }}/rr-supabase-status.json
+        run: node validacao/teste-homologacao-supabase-local.mjs
+      - name: Encerrar ambiente local descartável
+        if: always()
+        shell: bash
+        run: |
+          if [ -d "$RUNNER_TEMP/rr-supabase-local" ]; then
+            cd "$RUNNER_TEMP/rr-supabase-local"
+            supabase stop --no-backup > /dev/null 2>&1 || true
+          fi
+          rm -f "$RUNNER_TEMP/rr-supabase-status.json" "$RUNNER_TEMP/rr-supabase-start.log"
+  homologacao-estrutural-13-tabelas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: rr_ci_estrutural_descartavel
+          POSTGRES_DB: rr_homologacao_descartavel
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Testar replica estrutural de 13 tabelas com fixtures
+        env:
+          PGPASSWORD: rr_ci_estrutural_descartavel
+        run: |
+          psql -X -h 127.0.0.1 -U postgres -d rr_homologacao_descartavel -v ON_ERROR_STOP=1 -f validacao/homologacao-estrutural/01_estrutura.sql
+          psql -X -h 127.0.0.1 -U postgres -d rr_homologacao_descartavel -v ON_ERROR_STOP=1 -f validacao/homologacao-estrutural/02_teste_estrutural.sql

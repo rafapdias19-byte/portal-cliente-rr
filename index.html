@@ -1393,6 +1393,24 @@ async function render(){if(busy){pendingRender=true;return;}const current=++gene
  if(testFlags.has(c.id)){
   const marked=testFlags.get(c.id)===true;
   if(marked){const badge=document.createElement('p');badge.textContent='Empresa marcada como teste';li.append(badge);}
+  if(marked&&!c.cnpj){
+   const diagnose=document.createElement('button');diagnose.type='button';diagnose.className='secondary';diagnose.textContent='Consultar registros vinculados';
+   const report=document.createElement('p');report.setAttribute('role','status');report.style.whiteSpace='pre-line';
+   diagnose.addEventListener('click',async()=>{
+    if(busy||activeUserId!==user.id||admin.hidden||current!==generation)return;
+    setBusy(true);report.textContent='Consultando vínculos...';
+    try{
+     await ensureClientAdmin(user.id);if(current!==generation)throw new Error('session');
+     const {data,error}=await client.rpc('rr_gestao_empresa_teste_diagnostico',{p_id:c.id});if(error)throw error;
+     if(current!==generation||activeUserId!==user.id)return;
+     if(!data||!Array.isArray(data.itens)||typeof data.sem_vinculos!=='boolean'||!Number.isSafeInteger(data.total)||data.total<0)throw new Error('invalid');
+     const labels={'public.rr_documentos':'Documentos','public.rr_dre':'DRE','public.rr_mensagens_clientes':'Mensagens','public.rr_notificacoes_leituras':'Leituras de notificações','public.rr_obrigacoes':'Obrigações','public.rr_planejamentos_tributarios':'Planejamentos tributários','public.rr_comunicados':'Comunicados','public.rr_convites':'Convites','public.rr_orcamentos':'Orçamentos','public.rr_vinculos':'Clientes vinculados','storage.rr-documentos':'Arquivos armazenados'};
+     const rows=data.itens.map(item=> (Object.prototype.hasOwnProperty.call(labels,item.origem)?labels[item.origem]:String(item.origem))+': '+String(item.quantidade));
+     report.textContent=data.sem_vinculos?'Nenhum vínculo identificado nesta consulta. A exclusão ainda será revalidada pelo banco.':['Registros vinculados: '+data.total,...rows,data.revisao_manual?'Dependência exige revisão manual.':'Exclusão protegida: preserve os registros e o backup antes de prosseguir.'].join('\n');
+    }catch(e){report.textContent=e.code==='42501'?'Acesso administrativo negado.':'Diagnóstico indisponível. Nenhum registro foi alterado.';}
+    finally{finish();}
+   });li.append(diagnose,report);
+  }
   const actions=marked?[['desmarcar_teste','Desmarcar teste'],...(!c.cnpj?[['excluir_teste','Excluir empresa de teste']]:[])]:!c.cnpj?[['marcar_teste','Marcar como teste']]:[];
   for(const [acao,label] of actions){
    const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.textContent=label;
