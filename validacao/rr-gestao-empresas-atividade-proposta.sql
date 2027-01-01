@@ -1,6 +1,7 @@
 -- PROPOSTA: testar em banco isolado. Não executar em produção automaticamente.
 begin;
 alter table public.rr_empresas add column if not exists ativa boolean not null default true;
+alter table public.rr_empresas add column if not exists atividade_alterada_em timestamptz;
 create schema if not exists rr_gestao_privada;
 revoke all on schema rr_gestao_privada from public, anon, authenticated;
 create table if not exists rr_gestao_privada.empresas_atividade_auditoria (
@@ -44,7 +45,7 @@ begin
  if not found or v_antes is distinct from p_ativa_anterior then
   raise exception 'Cadastro indisponivel ou alterado';
  end if;
- update public.rr_empresas set ativa=p_ativa where id=p_id;
+ update public.rr_empresas set ativa=p_ativa, atividade_alterada_em=clock_timestamp() where id=p_id;
  insert into rr_gestao_privada.empresas_atividade_auditoria
  (empresa_id,autor,antes,depois,motivo) values(p_id,auth.uid(),v_antes,p_ativa,v_motivo);
 end;

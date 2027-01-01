@@ -1,4 +1,5 @@
 -- Proposta de fila de envio Fase 6.1. Revisar e testar antes de aplicar.
+-- Requer proposta de atividade previamente aplicada no ambiente isolado.
 begin;
 create table public.rr_push_eventos (
   id bigint generated always as identity primary key,
@@ -41,8 +42,8 @@ begin
    end if;
  elsif tg_table_name='rr_comunicados' then k:='comunicado:'||new.id;
  end if;
- if k is not null then
-   insert into public.rr_push_eventos(empresa_id,chave) values(new.empresa_id,k) on conflict do nothing;
+ if k is not null and exists(select 1 from public.rr_empresas e where e.id=new.empresa_id and e.ativa) then
+   insert into public.rr_push_eventos(empresa_id,chave,criado_em) values(new.empresa_id,k,clock_timestamp()) on conflict do nothing;
  end if;
  return new;
 end;
@@ -58,14 +59,14 @@ declare hoje date := (now() at time zone 'America/Sao_Paulo')::date;
 begin
  insert into public.rr_push_eventos(empresa_id,chave)
  select o.empresa_id,'vencimento:'||o.id||':'||o.vencimento
- from public.rr_obrigacoes o
+ from public.rr_obrigacoes o join public.rr_empresas em on em.id=o.empresa_id and em.ativa
  where o.status='Pendente' and o.data_pagamento is null and o.pagamento_informado is null
  and o.vencimento between hoje and hoje+5
  and exists (select 1 from public.rr_vinculos v join public.rr_push_dispositivos d on d.user_id=v.user_id where v.empresa_id=o.empresa_id)
  on conflict do nothing;
  insert into public.rr_push_eventos(empresa_id,chave)
  select o.empresa_id,'atraso:'||o.id||':'||o.vencimento
- from public.rr_obrigacoes o
+ from public.rr_obrigacoes o join public.rr_empresas em on em.id=o.empresa_id and em.ativa
  where o.status='Pendente' and o.data_pagamento is null and o.pagamento_informado is null
  and o.vencimento=hoje-1
  and exists (select 1 from public.rr_vinculos v join public.rr_push_dispositivos d on d.user_id=v.user_id where v.empresa_id=o.empresa_id)
@@ -74,9 +75,11 @@ begin
  with candidatos as (
   select e.id eid,d.endpoint ep
   from public.rr_push_eventos e
+  join public.rr_empresas em on em.id=e.empresa_id and em.ativa
   join public.rr_vinculos v on v.empresa_id=e.empresa_id
   join public.rr_push_dispositivos d on d.user_id=v.user_id and d.criado_em<=e.criado_em
   where e.criado_em>now()-interval '24 hours'
+    and e.criado_em>=coalesce(em.atividade_alterada_em,'-infinity'::timestamptz)
     and not exists(select 1 from public.rr_push_entregas t where t.evento_id=e.id and t.endpoint=d.endpoint)
   order by e.id,d.endpoint limit 30
  ), reservados as (
@@ -91,10 +94,11 @@ grant execute on function public.rr_push_reservar_lote() to service_role;
 -- Revalidação do vínculo imediatamente antes do envio.
 create function public.rr_push_autorizado(p_evento bigint,p_endpoint text) returns boolean
 language sql stable security invoker set search_path='' as $$
- select exists(select 1 from public.rr_push_eventos e join public.rr_vinculos v on v.empresa_id=e.empresa_id
+ select exists(select 1 from public.rr_push_eventos e join public.rr_empresas em on em.id=e.empresa_id and em.ativa
+ join public.rr_vinculos v on v.empresa_id=e.empresa_id
  join public.rr_push_dispositivos d on d.user_id=v.user_id
  join public.rr_push_entregas t on t.evento_id=e.id and t.endpoint=d.endpoint
- where e.id=p_evento and d.endpoint=p_endpoint and d.criado_em<=e.criado_em and t.estado='reservado')
+ where e.id=p_evento and e.criado_em>=coalesce(em.atividade_alterada_em,'-infinity'::timestamptz) and d.endpoint=p_endpoint and d.criado_em<=e.criado_em and t.estado='reservado')
 $$;
 revoke all on function public.rr_push_autorizado(bigint,text) from public,anon,authenticated;
 grant execute on function public.rr_push_autorizado(bigint,text) to service_role;

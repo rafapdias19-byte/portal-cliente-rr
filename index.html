@@ -368,9 +368,14 @@ async function downloadDoc(d,owner,administrative){
  try{
   const {data:{user},error:ue}=await client.auth.getUser();if(ue||user?.id!==owner)throw new Error('auth');
   if(administrative)await ensureClientAdmin(owner);
+  const current=generation;
+  const before=await client.from('rr_empresas').select('id').eq('id',d.empresa_id).maybeSingle();
+  if(before.error||before.data?.id!==d.empresa_id||generation!==current)throw new Error('access');
   const {data,error}=await client.storage.from('rr-documentos').download(d.arquivo_path);
   if(error||!(data instanceof Blob))throw error||new Error('download');
-  const {data:{user:after},error:ae}=await client.auth.getUser();if(ae||after?.id!==owner||documentUserId!==owner)throw new Error('auth');
+  const {data:{user:after},error:ae}=await client.auth.getUser();if(ae||after?.id!==owner||documentUserId!==owner||generation!==current)throw new Error('auth');
+  const allowed=await client.from('rr_empresas').select('id').eq('id',d.empresa_id).maybeSingle();
+  if(allowed.error||allowed.data?.id!==d.empresa_id||generation!==current||documentUserId!==owner)throw new Error('access');
   const url=URL.createObjectURL(data),a=document.createElement('a');a.href=url;a.download=(d.titulo.replace(/[^a-zA-Z0-9À-ÿ _-]/g,'_').slice(0,100)||'documento')+'.pdf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);target.textContent='Download solicitado.';
  }catch(e){target.textContent='Download não autorizado ou arquivo indisponível.';}finally{finish();}
 }
@@ -1612,6 +1617,17 @@ async function init(){try{
  $('reloadPublished').addEventListener('click',async()=>{if(busy||!documentUserId)return;const owner=documentUserId,current=generation;setBusy(true);try{await loadPublished(owner,current);}catch(e){$('publishedDocs').replaceChildren();$('publishedStatus').textContent='Consulta indisponível.';}finally{finish();}});
  $('reloadAgenda').addEventListener('click',async()=>{if(busy||!documentUserId)return;const owner=documentUserId,current=generation;setBusy(true);try{await loadAgenda(owner,current);}finally{finish();}});
  rr5Bind();rr6Bind();rr7Bind();rrMessageBind();rrWorkspaceBind();rrPushBind();
+ let rrScopeCheckBusy=false;
+ async function rrCheckOpenCompany(){
+  if(rrScopeCheckBusy||busy||document.hidden||rrWorkspaceRole!=='client'||!rrScope||!documentUserId||conta.hidden)return;
+  const current=generation,owner=documentUserId,company=rrScope;rrScopeCheckBusy=true;
+  let allowed=false;
+  try{const r=await client.from('rr_empresas').select('id').eq('id',company).maybeSingle();allowed=!r.error&&r.data?.id===company;}catch{}finally{rrScopeCheckBusy=false;}
+  if(!allowed&&generation===current&&documentUserId===owner&&rrScope===company){rrFilterValue='';rrFilterOwner=null;render();}
+ }
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void rrCheckOpenCompany();});
+ window.addEventListener('focus',()=>void rrCheckOpenCompany());
+ setInterval(()=>void rrCheckOpenCompany(),15000);
  client.auth.onAuthStateChange((event,session)=>{
   if(event==='PASSWORD_RECOVERY'&&!rrPasswordMode&&session?.user?.id){rrPasswordMode=true;rrPasswordUser=session.user.id;$('rrConfirmLink').hidden=true;$('rrPasswordForm').hidden=false;setTimeout(()=>render(),0);return;}
   if(rrPasswordMode)return;
