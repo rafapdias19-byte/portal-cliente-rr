@@ -1042,8 +1042,9 @@ function rr12Render(rows,period,root){
   load();return;
  }
  const controls=node('div','');controls.className='rr9-no-print';
- const form=node('form','',controls);
- function input(parent,label,value='',max=999999999999.99){const l=node('label',label,parent),i=node('input','',l);i.type='number';i.min='0';i.max=String(max);i.step='.01';i.value=value;i.required=true;i.style.width='100%';return i;}
+ const form=node('form','',controls);form.noValidate=true;
+ node('p','Preencha os campos obrigatórios do modo selecionado. Informe 0 somente quando o valor for efetivamente zero ou não aplicável; não deixe premissas fiscais sem confirmação.',form);
+ function input(parent,label,value='',max=999999999999.99){const l=node('label',label,parent),i=node('input','',l);i.type='number';i.min='0';i.max=String(max);i.step='.01';i.value=value;i.required=true;i.setAttribute('aria-label',label);i.style.width='100%';return i;}
  function select(parent,label,opts){const l=node('label',label,parent),s=node('select','',l);s.style.width='100%';for(const [v,n] of opts)s.append(new Option(n,v));return s;}
  const general=node('div','',form);general.className='grid';
  const rev=input(general,'Faturamento bruto mensal projetado (R$)');
@@ -1112,10 +1113,12 @@ function rr12Render(rows,period,root){
  const recLabel=node('label','Recomendação técnica do escritório (opcional; será incluída no relatório publicado)',form);
  const recommendation=node('textarea','',recLabel);recommendation.maxLength=2000;recommendation.rows=4;recommendation.style.width='100%';
  const calc=node('button','Calcular planejamento tributário',form);calc.type='submit';
+ const calcStatus=node('p','',form);calcStatus.setAttribute('role','status');calcStatus.setAttribute('aria-live','polite');calcStatus.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';
  const print=node('button','Salvar relatório tributário em PDF',controls);print.type='button';print.className='secondary';print.disabled=true;
- const result=node('div','');
+ const result=node('div','');result.tabIndex=-1;
  let snapshot=null;
- function invalidate(){snapshot=null;result.replaceChildren();print.disabled=true;}
+ function invalidate(){snapshot=null;result.replaceChildren();print.disabled=true;calcStatus.textContent='';for(const el of form.querySelectorAll('[aria-invalid]'))el.removeAttribute('aria-invalid');}
+ function calculationError(message,field){snapshot=null;result.replaceChildren();print.disabled=true;calcStatus.textContent=message;if(field){field.setAttribute('aria-invalid','true');field.focus();}else{calcStatus.tabIndex=-1;calcStatus.focus();}}
  const history=node('div','');
  node('h4','Histórico de planejamento tributário',history);
  const status=node('p','',history);status.setAttribute('role','status');
@@ -1166,10 +1169,14 @@ function rr12Render(rows,period,root){
  form.addEventListener('input',invalidate);form.addEventListener('change',invalidate);
  const val=i=>rr7Cents(i.value);
  form.addEventListener('submit',ev=>{
-  ev.preventDefault();invalidate();if(!canWrite()||!rr7Context(owner,company,period,current)||!form.reportValidity())return;
-  if(Number(rev.value)<=0){node('p','Informe faturamento superior a zero.',result);return;}
+  ev.preventDefault();invalidate();
+  if(!valid()||!canWrite()){calculationError('Sessão, empresa ou competência alterada. Reabra o planejamento com acesso administrativo antes de calcular.');return;}
+  const invalid=Array.from(form.elements).filter(el=>el.willValidate&&!el.validity.valid);
+  if(invalid.length){for(const el of invalid)el.setAttribute('aria-invalid','true');calculationError('Revise '+invalid.length+' campo(s) obrigatório(s) ou inválido(s):\n'+invalid.map(el=>'• '+(el.getAttribute('aria-label')||'Campo')+' — '+el.validationMessage).join('\n'),invalid[0]);return;}
+  if(Number(rev.value)<=0){calculationError('Informe faturamento superior a zero.',rev);return;}
+  try{
   const revenue=val(rev),baseline=val(currentTax);
-  if(!Number.isSafeInteger(revenue)||revenue<=0)return;
+  if(!Number.isSafeInteger(revenue)||revenue<=0){calculationError('Faturamento fora do limite seguro.',rev);return;}
   let autoMemo=null;
   if(mode.value==='auto'){
    try{
@@ -1190,14 +1197,14 @@ function rr12Render(rows,period,root){
     const set=(el,c)=>{el.value=(c/100).toFixed(2);};
     entries.forEach((x,i)=>{set(x.other,amounts[i]);set(x.extra,extras[i]);if(i){set(x.bc,val(baseReg));set(x.bi,val(baseReg));x.rc.value=rateC.value;x.ri.value=rateI.value;set(x.cc,creditsC);set(x.ci,creditsI);}});
     autoMemo={annex,factor,sim,presumed,real,localDebit,localNet,payrollNet,creditsC,creditsI};
-   }catch(e){node('p',e.message,result);return;}
+   }catch(e){calculationError(e.message||'Não foi possível calcular as premissas automáticas.');return;}
   }
   const summaries=entries.map((x,i)=>{
    const other=val(x.other)+val(x.extra);
    const t=i===0?{dc:0,di:0,pc:0,pi:0,sc:0,si:0,total:other}:rr12Tax(val(x.bc),Number(x.rc.value),val(x.cc),val(x.bi),Number(x.ri.value),val(x.ci),other);
    return {...t,name:x.name,elig:x.eligibility.value,other,amount:val(x.other),extra:val(x.extra),baseC:i?val(x.bc):0,baseI:i?val(x.bi):0,rateC:i?Number(x.rc.value):0,rateI:i?Number(x.ri.value):0,creditC:i?val(x.cc):0,creditI:i?val(x.ci):0};
   });
-  if(summaries.some(x=>!Number.isSafeInteger(x.total*12))){node('p','Valores fora do limite seguro.',result);return;}
+  if(summaries.some(x=>!Number.isSafeInteger(x.total*12))){calculationError('Valores fora do limite seguro. Revise as premissas.');return;}
   node('h4','Memória de cálculo — '+(autoMemo?'cálculo automático 2027':'premissas informadas'),result);
   if(autoMemo){
    const m=autoMemo;
@@ -1235,7 +1242,8 @@ function rr12Render(rows,period,root){
   if(recommendation.value.trim())node('p','Recomendação do escritório: '+recommendation.value.trim(),result);
   node('p','Simulação não vinculante. A gravação de rascunho e a publicação após revisão são realizadas pelo escritório.',result);
   snapshot={versao_motor:'rr12-2026-12-18',premissas:{modo:mode.value,receita:revenue,rbt12:val(rbt),compras:val(buy),folha:val(payroll),b2b:Number(b2b.value),tributos_atuais:baseline,semestre1:s1.value,semestre2:s2.value,campos:Array.from(form.querySelectorAll('input,select')).map(x=>({rotulo:x.closest('label')?.textContent||'',valor:x.value}))},resultados:{resumos:summaries,memoria:autoMemo,linhas:Array.from(result.querySelectorAll('h4,p')).map(x=>x.textContent)}};
-  print.disabled=false;
+  print.disabled=false;calcStatus.textContent='Cálculo concluído: quatro regimes comparados. Revise os resultados antes de salvar.';result.focus({preventScroll:true});result.scrollIntoView({block:'start'});
+  }catch(e){calculationError('Não foi possível concluir o cálculo. Revise as informações e tente novamente; nenhum resultado foi salvo.');}
  });
  print.addEventListener('click',()=>{
   if(print.disabled||!canWrite()||!rr7Context(owner,company,period,current))return;

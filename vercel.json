@@ -37,7 +37,8 @@
       "validacao-exclusao-segura-empresas-teste": false,
       "validacao-integrada-atividade-20270101": false,
       "fix/alertas-cliente-20270101": false,
-      "consolidacao-segura-20270101": false
+      "consolidacao-segura-20270101": false,
+      "fix/rr12-calculo-20270102": false
     }
   }
 }

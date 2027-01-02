@@ -7,7 +7,7 @@ on:
       - 'index.html'
       - '.github/workflows/rr-empresa-teste-ci.yml'
   push:
-    branches: ['fix/marcacao-empresa-teste-20261231', 'validacao-integrada-atividade-20270101', 'fix/alertas-cliente-20270101', 'consolidacao-segura-20270101']
+    branches: ['fix/marcacao-empresa-teste-20261231', 'validacao-integrada-atividade-20270101', 'fix/alertas-cliente-20270101', 'consolidacao-segura-20270101', 'fix/rr12-calculo-20270102']
 permissions:
   contents: read
 jobs:
@@ -154,3 +154,20 @@ jobs:
         run: |
           psql -X -h 127.0.0.1 -U postgres -d rr_homologacao_descartavel -v ON_ERROR_STOP=1 -f validacao/homologacao-estrutural/01_estrutura.sql
           psql -X -h 127.0.0.1 -U postgres -d rr_homologacao_descartavel -v ON_ERROR_STOP=1 -f validacao/homologacao-estrutural/02_teste_estrutural.sql
+
+  homologacao-rr12-navegador:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Instalar navegador de teste isolado
+        run: |
+          npm install --prefix "$RUNNER_TEMP/rr12-browser" --ignore-scripts --save-exact --no-audit --no-fund playwright@1.57.0
+          node "$RUNNER_TEMP/rr12-browser/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Validar cálculo real da interface desktop e mobile sem rede
+        run: NODE_PATH="$RUNNER_TEMP/rr12-browser/node_modules" node validacao/teste-rr12-calculo-browser.cjs
